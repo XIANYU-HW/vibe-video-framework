@@ -1,0 +1,100 @@
+# vibe-video-framework
+
+[English](README.md) · 中文
+
+让 Claude 用代码从头画出一部讲故事的短片。不用视频生成模型，也不用任何素材：画面、人、手、字幕、配乐、音效，全是 Python 一格一格算出来的。
+
+配 **Claude Opus 5.6** 用，强度开到 high。
+
+![样片预览](docs/preview.gif)
+
+上面是自带的样片《有两个中午的一天》，48 秒，讲 1883 年美国铁路统一对表，纽约那天中午响了两次。[看整片（720p，有声音）](docs/two_noons.mp4)，源码全在 [`examples/two_noons/`](skills/vibe-video-framework/examples/two_noons/)。
+
+![每一句的画面和封面](docs/shots.jpg)
+
+## 里面有什么
+
+| | |
+|---|---|
+| [`SKILL.md`](skills/vibe-video-framework/SKILL.md) | 从定题到交片一共九步，每一步用哪条命令、读哪一页；还有 Opus 5.6 做片子最容易犯的九个毛病 |
+| [`references/`](skills/vibe-video-framework/references/) | 六页做法：[讲法](skills/vibe-video-framework/references/story.md)、[时间](skills/vibe-video-framework/references/timing.md)、[画面](skills/vibe-video-framework/references/picture.md)、[人和手](skills/vibe-video-framework/references/people-and-hands.md)、[声音](skills/vibe-video-framework/references/sound.md)、[查片和封面](skills/vibe-video-framework/references/finish.md)。做到哪步读哪页 |
+| `kit/` | 工具箱，三千多行：画布和光、分层的镜头、逐格的后期、立体的人和手、字幕、小节表、配乐和音效、渲染、交片前自查 |
+| `examples/two_noons/` | 一部做完的片子，每一镜示范一样东西 |
+| `template/`、`scripts/` | 空片子的样子；查环境、建新片子的两个小脚本 |
+
+## 人和手是怎么画对的
+
+模型直接画手，最容易错：手心手背反了、拇指长错边、手从画面边上凭空伸出来。这里换了个办法，**人和手都不直接画**。先用骨架和粗细捏成立体的，摆好姿势，再按镜头的角度去看。手心手背、谁挡住谁、哪边亮哪边暗，都是算出来的，不靠模型记住。
+
+- 画一只手必须写明肩膀在哪，胳膊自己连过去，写不出来就画不了；
+- 手腕折得太过、胳膊够不着、胳膊肘拐到背后，会当场提醒，并且告诉你该往哪边改；
+- 手里的东西夹在手的前半和后半中间，看着是拿住了，不是贴上去的。
+
+![手](skills/vibe-video-framework/references/images/hands.jpg)
+
+![人](skills/vibe-video-framework/references/images/people.jpg)
+
+人给的是一套通用的小人，换脸型、发型、衣服、帽子都是改参数。你自己片子里的主角，照 [人和手](skills/vibe-video-framework/references/people-and-hands.md) 那一页去捏。
+
+## 安装
+
+```bash
+git clone https://github.com/XIANYU-HW/vibe-video-framework
+mkdir -p ~/.claude/skills && cp -r vibe-video-framework/skills/* ~/.claude/skills/        # Claude Code，个人级
+# 或者拷到项目里的 .claude/skills/
+python3 ~/.claude/skills/vibe-video-framework/scripts/doctor.py --install
+```
+
+要有 Python 3.10 以上、ffmpeg 和一套中文黑体、宋体（思源就行）。最后那条命令会查缺什么，Python 的库顺手装上。不需要显卡。
+
+其他支持 Agent Skills、又能跑代码的工具，把 `skills/vibe-video-framework` 这个文件夹放进它的技能目录就行。
+
+## 怎么用
+
+装好以后直接说：
+
+- “做一条一分钟的短片，讲讲键盘为什么是这么排的”
+- “这是我的文稿，做成短片，配乐用这首曲子”
+- “先出一个故事小样，我看看节奏”
+- “画一个人坐在桌边写信，手要对”
+- “这条片子里的手看着怪，帮我查查是哪里不对”
+
+它会先把故事讲给你听，再给你看只有字的小样和三张大图，你点头了才往下画。在这几步改，比画完了再改便宜得多。
+
+想先看看它能做到什么样，把样片渲一遍：
+
+```bash
+python3 ~/.claude/skills/vibe-video-framework/scripts/new_film.py 试试 --example
+cd 试试 && python3 make.py all
+```
+
+4 个核、没有显卡，48 秒的正式画质大约渲 7 分钟。
+
+## 作为插件安装
+
+在 Claude Code 里，这个仓库本身也是一个插件市场，更新只要一条命令：
+
+```
+/plugin marketplace add XIANYU-HW/vibe-video-framework
+/plugin install vibe-video-framework@vibe-video-framework
+```
+
+## 适用范围和局限
+
+- 出来的是有电影感的插画，不是写实照片，也不是动画片那种卡通。
+- 人能站、坐、走、伸手、拿东西、低头转头。跑、跳、打架、两个人拉扯还不会。脸是通用的，要像某个真人，得对着照片一点点调。
+- 默认横屏 1920×1080、30 帧；竖屏也能做，建片子的时候加 `--portrait`。
+- 一句字幕停多久，是按中文的阅读速度算的，别的语言要自己改那个数。
+- 自己合成的配乐是钢琴、弦乐和钟表声，垫得住，比不上一首好曲子。用现成的曲子，请先确认你有权用。
+- Claude 听不到声音，也看不到连续的运动。工具能量的都量了，最后还是要你自己从头看一遍。
+- 样片只有一部，别的题材出来什么样，还要靠你试。
+
+## 观感
+
+这一套管的是怎么做出来。做出来以后，观众跟不跟得上、看得累不累，用另一套：[vibe-video-watchability](https://github.com/XIANYU-HW/vibe-video-watchability)。
+
+## 关于作者
+
+作者：[废纸收藏家](https://github.com/XIANYU-HW)。我用 AI 做讲故事的短视频，差不多一天一条。这是从那套工作流里拆出来、重新写成通用的一份，给别人用。改了什么见[更新记录](CHANGELOG.md)。
+
+采用 MIT 许可。
