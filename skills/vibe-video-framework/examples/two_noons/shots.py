@@ -1103,7 +1103,7 @@ def shot_platform(t, T):
 
 
 def shot_cover(t, T):
-    """不进小节表，用 make.py still cover 出图。钟面是第一眼，字是第二眼，别的都压下去。"""
+    """不进小节表，用 make.py cover 出图。钟面是第一眼，字是第二眼，别的都压下去。"""
     st = Stage(look=DAY.but(bloom=.34, vignette=.70))
     st.still('天', title_sky)
     st.still('镇', title_town)

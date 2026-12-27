@@ -19,6 +19,8 @@ import wave
 import cv2
 import numpy as np
 
+from .tools import ffmpeg
+
 SR = 48000
 LUFS, PEAK = -15.0, -1.0
 _NOTE = {'C': 0, 'D': 2, 'E': 4, 'F': 5, 'G': 7, 'A': 9, 'B': 11}
@@ -192,7 +194,7 @@ def steam(seconds, rate=3.4, seed=0):
 def load(path, start=0.0, seconds=None):
     """读一段现成的曲子（任何 ffmpeg 认得的格式），两声道。"""
     cut = ['-ss', str(start)] + (['-t', str(seconds)] if seconds else [])
-    raw = subprocess.run(['ffmpeg', '-v', 'error', *cut, '-i', str(path), '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'],
+    raw = subprocess.run([ffmpeg(), '-v', 'error', *cut, '-i', str(path), '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'],
                          capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
 
@@ -264,7 +266,7 @@ def make_way(music, say, db=9.0):
 
 def measure(x):
     """响度和真峰值，用 ffmpeg 量。"""
-    p = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-i', '-', '-af',
+    p = subprocess.run([ffmpeg(), '-hide_banner', '-nostats', '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-i', '-', '-af',
                         'ebur128=peak=true', '-f', 'null', '-'],
                        input=x.astype(np.float32).tobytes(), capture_output=True)
     s = p.stderr.decode('utf-8', 'replace')

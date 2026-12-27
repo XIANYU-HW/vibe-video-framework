@@ -9,6 +9,9 @@ import re
 import sys
 from urllib.parse import unquote
 
+for out in (sys.stdout, sys.stderr):                                         # Windows 的窗口默认不是 UTF-8，中文会打不出来
+    if hasattr(out, 'reconfigure'):
+        out.reconfigure(encoding='utf-8', errors='replace')
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 fail = []
 

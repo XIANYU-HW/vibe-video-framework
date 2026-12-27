@@ -2,7 +2,8 @@
 from kit.film import Film, Row
 
 # 从第几小节、到第几小节、哪个镜头、哪句字幕。写完跑 python3 make.py time
-FILM = Film('片名', bpm=120, rows=[
+# pace 是快慢：'快'、'适中'、'慢'，或者自己写 (一秒读几个字, 换了画面先看几秒)，像 (8, .3)。看整条的松紧跑 python3 make.py pace
+FILM = Film('片名', bpm=120, pace='适中', rows=[
     Row(0, 1.5, 'lamp', '第一句，十来个字最好读', '第一句', '地点 · 哪一年',
         plan='看见什么，光从哪来，什么在动。一盏吊灯，桌上一杯茶冒着热气。'),
     Row(1.5, 3, 'lamp', '同一个镜头，换第二句话', plan='画面不断，镜头接着慢慢往前推。'),

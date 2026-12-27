@@ -10,6 +10,7 @@ import subprocess
 import numpy as np
 
 from .sound import SR, load, tick
+from .tools import ffmpeg
 
 RATE = 100                                                                     # 一秒看一百次
 NAMES = 'C C# D Eb E F F# G Ab A Bb B'.split()
@@ -151,7 +152,7 @@ def study(path, out):
             y[a:a + len(c)] += c[:, None]
     out.mkdir(parents=True, exist_ok=True)
     p = out / 'song_click.mp3'
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-b:a', '192k', str(p)],
+    subprocess.run([ffmpeg(), '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-b:a', '192k', str(p)],
                    input=np.clip(y, -1, 1).astype('<f4').tobytes(), check=True)
     print(f'{p}  滴答声叠在曲子上了，请用户听一遍：对不对得上，重的那一声是不是每小节的第一拍')
     print(f'重音错了一拍，就把 first 加上 {60 / bpm:.3f}')

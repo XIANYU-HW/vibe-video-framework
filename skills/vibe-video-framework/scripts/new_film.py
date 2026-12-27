@@ -5,10 +5,16 @@
     python3 new_film.py 样片 --example         把样片整个拷出来，改着玩
 """
 import argparse
+import os
 import pathlib
 import shutil
+import sys
 
+for out in (sys.stdout, sys.stderr):                                             # Windows 的窗口默认不是 UTF-8，中文会打不出来
+    if hasattr(out, 'reconfigure'):
+        out.reconfigure(encoding='utf-8', errors='replace')
 HERE = pathlib.Path(__file__).resolve().parent.parent
+PY = 'py' if os.name == 'nt' else 'python3'
 
 
 def main():
@@ -41,9 +47,10 @@ def main():
 
 接下来：
   cd "{to}"
-  python3 make.py time      看小节表
-  python3 make.py board     出故事小样
-  python3 make.py sheet     看每一镜的样子''')
+  {PY} make.py time      看小节表
+  {PY} make.py board     出故事小样
+  {PY} make.py sheet     看每一镜的样子
+  {PY} make.py           列出所有命令''')
 
 
 if __name__ == '__main__':

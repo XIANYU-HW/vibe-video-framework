@@ -1,5 +1,5 @@
 {
   "name": "vibe-video-framework",
   "description": "用代码从头画一部讲故事的短片：讲法、小节表、电影感画面、立体算出来的人和手、字幕、配乐音效、渲染和查片。配 Claude Opus 5.6。",
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

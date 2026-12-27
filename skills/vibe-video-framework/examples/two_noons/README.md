@@ -32,6 +32,7 @@
 
 ```bash
 python3 make.py time          # 小节表
+python3 make.py pace          # 整条的松紧，哪几句最紧、哪几句最松
 python3 make.py sheet         # 上面那张总览，一两分钟
 python3 make.py all --half    # 半尺寸的整片
 python3 make.py all           # 正式的

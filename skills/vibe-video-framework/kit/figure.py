@@ -59,7 +59,8 @@ class Person:
         self.turn, self.lean, self.look, self.drop = turn, lean, look, 0.0
         self.feet = {'right': (-13, 0, 3, 8), 'left': (13, 0, -3, -8)}        # x, 离地, z, 脚尖往外
         self.pitch = {'right': 0.0, 'left': 0.0}
-        self.arms = {'right': ((-62, -181, 14), HANG, None), 'left': ((62, -181, 14), HANG, None)}
+        self.aside = max(1, self.girth / 1.08)                # 胖的人手垂得离身子远一点，不然陷进衣服里
+        self.arms = {side: ((sgn * 62 * self.aside, -181, 14), HANG, None) for side, sgn in (('right', -1), ('left', 1))}
         self.wish = {}
         self.knee_out = 0.0
         return self
@@ -84,7 +85,7 @@ class Person:
         for side, sgn in (('right', -1), ('left', 1)):
             swing = -math.cos(2 * math.pi * (u + (0 if side == 'right' else .5)))        # 胳膊和同一边的腿反着摆
             if self.arms[side][2] is None:
-                self.arms[side] = ((sgn * 60, -184 + 26 * max(0, swing), 10 + 54 * swing), HANG, None)
+                self.arms[side] = ((sgn * 60 * self.aside, -184 + 26 * max(0, swing), 10 + 54 * swing), HANG, None)
         return self
 
     def sit(self, turn=60, seat=205.0, lean=2.0, look=(0, 0, 0)):
@@ -168,32 +169,54 @@ class Person:
         # 身子：肩、胸、腰、胯
         torso = [(548, 20, 14, -4), (539, 42, 20, -4), (522, 54, 27, -2), (488, 54, 31, 0), (450, 48, 29, 0), (412, 43, 26.5, 1),
                  (375, 46, 28, 0), (345, 49, 29.5, 0)]
-        if o['outfit'] == 'jacket':
+        seated = self.drop > 60
+        if long and seated or o['outfit'] == 'jacket':
             torso += [(312, 51, 31.5, 0), (290, 52, 32, 0)]
         if o['outfit'] == 'dress':
             torso = [(548, 17, 13, -4), (539, 35, 18, -4), (522, 47, 25, -2), (488, 46, 30, 1), (450, 39, 25, 0), (416, 33, 22, 1),
                      (392, 38, 26, 0), (362, 47, 32, -1), (345, 52, 35, -1)]
         wide = 43 if o['outfit'] == 'dress' else 49
-        if long:
+        if long and seated:                                                      # 坐着：衣摆搭在大腿上，裙子再从膝盖垂下去
+            skirt = o['outfit'] == 'dress'
+            torso = torso[:-1] + [(306, 51, 33, 1)]
+            for root, knee, heel in legs:
+                on = lambda u: root + (knee - root) * u
+                s.tube('cloth', [(*(on(0) + [0, 2, 0]), 27 * g), (*(on(.5) + [0, 2, 0]), 25.5 * g),
+                                 (*(on(1.04 if skirt else .84) + [0, 1, 0]), (24 if skirt else 23) * g)], 12, True)
+            if skirt:
+                kx, ky, kz = (legs[0][1] + legs[1][1]) / 2
+                s.tube('cloth', [(kx, ky + 3, kz - 2, 40 * g, 9, 24 * g), (kx, ky * .55, kz - 1, 47 * g, 9, 27 * g),
+                                 (kx, 26, kz, 54 * g, 7, 30 * g)], 14, True)
+        elif long:
             low = 24 if o['outfit'] == 'dress' else 196
             flare = .42 if o['outfit'] == 'dress' else .20
-            for y in np.linspace(312, low, 6):                                   # 衣摆跟着腿走：腿迈到哪，下摆就撑到哪
-                at_y = []
+            back = math.radians(self.lean)                                       # 身子往前倾，下摆还是直着垂，不跟着往后翘
+            for y in np.linspace(312, low, 9):                                   # 衣摆跟着腿走：腿迈到哪，下摆就撑到哪
+                at, down = [], y - self.drop
                 for root, knee, heel in legs:
-                    a, b = (root, knee) if y - self.drop > knee[1] else (knee, heel)
-                    at_y.append(a + (b - a) * np.clip((a[1] - (y - self.drop)) / max(a[1] - b[1], 1), 0, 1))
-                z0, z1 = sorted(q[2] for q in at_y)
+                    a, b = (root, knee) if down > knee[1] else (knee, heel)
+                    q = a + (b - a) * np.clip((a[1] - down) / max(a[1] - b[1], 1), 0, 1)
+                    leg = np.interp(down, (KNEE, HIP), (24, 28))                 # 腿有多粗；迈开以后是斜的，平着切一刀更长
+                    at.append((q[0] / g, q[2], leg, leg * np.linalg.norm(b - a) / max(a[1] - b[1], 1)))
+                z = sum(q[1] for q in at) / 2
                 spread = 1 + flare * (312 - y) / 116
-                torso.append((y, max(50 * spread, abs(at_y[0][0]) + 27), max(31 * spread, (z1 - z0) / 2 + 25), (z0 + z1) / 2))
+                rx = max(50 * spread, abs(at[0][0]) + 27)
+                # 下摆是个椭圆，两条腿整个都要在里头：沿着腿的外边一圈，一个一个算要撑多大
+                around = [(x + wx * math.cos(v), (c - z) / g + wz * math.sin(v)) for x, c, wx, wz in at for v in np.arange(0, 6.2, .5)]
+                rz = max(31 * spread, *(abs(b) / math.sqrt(1 - min(.9, (a / rx) ** 2)) for a, b in around))
+                torso.append((y, rx, rz, (z - (y - HIP) * math.sin(back)) / math.cos(back)))
         self.torso = torso
         s.tube('cloth', [(*up(0, y, z), rx * g, 9, rz * g) for y, rx, rz, z in torso], 6, True, body)
         # 胳膊和手
         self.hands = {}
+        slump = 23 * max(0, g - 1.15)                                            # 胖的人胳膊粗，肩头往下落一点，不然比脖子根还高
         for side, sgn in (('right', -1), ('left', 1)):
             target, hand, face = self.arms[side]
-            sh = up(sgn * wide * g, 519, -3)
-            if o['outfit'] != 'vest':                                                 # 肩膀是斜的：从脖子根缓缓下来
-                s.tube('cloth', [(*up(sgn * 15, 540, -5), 12), (*up(sgn * (wide - 4) * g, 525, -3), 17 * g)], 12)
+            sh = up(sgn * wide * g, 519 - slump, -3)
+            vest = o['outfit'] == 'vest'
+            # 肩膀是斜的：从脖子根缓缓下来。马甲只盖到肩头，袖子从底下接出来
+            s.tube('cloth', [(*up(sgn * 15, 540, -5), 12), (*up(sgn * (wide - (17 if vest else 4)) * g, (529 if vest else 525) - slump, -3),
+                                                            (13 if vest else 17) * g)], 12)
             self.chest = up(0, 480, 0)
             wrist = self.chest + spine @ np.array(target, float)
             reach = np.linalg.norm(wrist - sh)
@@ -201,9 +224,10 @@ class Person:
                 wrist = sh + (wrist - sh) * (UPPER + FORE) / reach
             el = two_bones(sh, wrist, UPPER, FORE, spine @ np.array([sgn * .35, -.55, -.75]))
             arm = unit(wrist - el)
-            sleeve = 'shirt' if o['outfit'] == 'vest' else 'cloth'
+            sleeve = 'shirt' if vest else 'cloth'
             k = 1.0 if o['outfit'] != 'coat' else 1.08
-            s.tube(sleeve, [(*sh, 21 * g * k), (*(sh * .5 + el * .5), 18.5 * g * k), (*el, 16.5 * k), (*(el * .4 + wrist * .6), 14.6 * k),
+            top = sh - spine @ np.array([sgn * 3.0, 6.0, 0]) if vest else sh
+            s.tube(sleeve, [(*top, (17.5 if vest else 21) * g * k), (*(sh * .5 + el * .5), 18.5 * g * k), (*el, 16.5 * k), (*(el * .4 + wrist * .6), 14.6 * k),
                             (*(wrist - arm * 9), 12.8 * k)], 12, True)
             if hand is None:                                                          # 插在兜里：袖口没进衣服里，手不用画
                 self.hands[side] = dict(wrist=wrist, elbow=el, shoulder=sh, basis=np.eye(3), grip=wrist, info=None, thing=None)
@@ -282,7 +306,11 @@ class Person:
             s.tube('hair', [(*at(-25 * w, 31, 14), 7), (*at(-13 * w, 40, 17), 7.5)], 7)
             s.tube('hair', [(*at(-8 * w, 41, 17), 7.5), (*at(10 * w, 42, 17), 8.5), (*at(26 * w, 32, 12), 7.5)], 8, True)
         if style == 'bun':
-            s.ball('hair', at(0, 26, -52), (15, 15, 13), 6, turn)
+            # 中间分开，两边鼓一下、盖住耳朵上半截，再往后挽成髻
+            for sgn in (-1, 1):
+                s.tube('hair', [(*at(sgn * 3 * w, 44, 14), 8), (*at(sgn * 20 * w, 37, 17), 9.5), (*at(sgn * 32 * w, 20, 9), 9),
+                                (*at(sgn * 35 * w, 2, -7), 8.5), (*at(sgn * 26 * w, -3, -28), 9)], 9, True)
+            s.ball('hair', at(0, 22, -57), (18, 17, 15), 5, turn)
         if style in ('bob', 'long'):
             low = -34 if style == 'bob' else -74
             for sgn in (-1, 1):

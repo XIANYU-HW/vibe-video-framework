@@ -10,6 +10,8 @@ from functools import lru_cache
 import numpy as np
 import skia
 
+from .blit import paste
+
 W, H = 1920, 1080
 
 # ---------- 数 ----------
@@ -213,9 +215,9 @@ def taper(points, width, ends=(0.0, 0.0), n=None):
 
 # ---------- 字体 ----------
 
-FAMILIES = {
-    'sans': ['Noto Sans CJK SC', 'Source Han Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Heiti SC', 'Noto Sans SC'],
-    'serif': ['Noto Serif CJK SC', 'Source Han Serif SC', 'Songti SC', 'Noto Serif SC', 'STSong', 'SimSun'],
+FAMILIES = {                                     # 思源那一家（Noto、Source Han）开源、能商用，装了就先用；没装再用系统自带的
+    'sans': ['Noto Sans CJK SC', 'Source Han Sans SC', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Heiti SC'],
+    'serif': ['Noto Serif CJK SC', 'Source Han Serif SC', 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun'],
     'mono': ['JetBrains Mono', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Liberation Mono'],
     'roman': ['Noto Serif', 'Times New Roman', 'Georgia', 'Liberation Serif', 'DejaVu Serif'],
 }
@@ -245,10 +247,12 @@ def font_name(kind):
 
 
 def _font(kind, size, weight):
-    f = skia.Font(_face(kind, weight), size)
+    face = _face(kind, weight)
+    f = skia.Font(face, size)
     f.setEdging(skia.Font.Edging.kAntiAlias)
     f.setSubpixel(True)
     f.setHinting(skia.FontHinting.kNone)
+    f.setEmbolden(weight >= 700 and face.fontStyle().weight() < 600)      # Windows 自带的宋体只有细的一档，做片名太单薄，描粗一点
     return f
 
 
@@ -341,14 +345,7 @@ class Pen:
 
     def image(self, img, x=0.0, y=0.0, w=None, h=None, a=1.0, mode=None):
         """img 是 skia 图或 RGBA 的 numpy（已经乘过透明度的）。"""
-        if isinstance(img, np.ndarray):
-            img = to_image(img)
-        p = skia.Paint(AntiAlias=True)
-        p.setAlphaf(clamp(a))
-        if mode:
-            p.setBlendMode(getattr(skia.BlendMode, 'k' + mode))
-        dst = skia.Rect.MakeXYWH(x, y, w or img.width(), h or img.height())
-        self.c.drawImageRect(img, dst, skia.SamplingOptions(skia.CubicResampler.Mitchell()), p)
+        paste(self.c, to_image(img) if isinstance(img, np.ndarray) else img, x, y, w, h, a, mode)
         return self
 
     @contextlib.contextmanager
