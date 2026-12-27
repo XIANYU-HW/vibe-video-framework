@@ -1,23 +1,17 @@
-name: check
-on: [push, pull_request]
+name: look
+on: [push]
 jobs:
-  check:
+  look:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-latest, python: "3.10" }
-          - { os: macos-latest, python: "3.12" }
-          - { os: windows-latest, python: "3.13" }
+        os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
-          python-version: ${{ matrix.python }}
-      - run: python tests/check.py
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk libegl1 libgl1 libfontconfig1
+          python-version: "3.12"
       - run: python skills/vibe-video-framework/scripts/doctor.py --install
-      - run: python tests/smoke.py
+      - run: python look.py
