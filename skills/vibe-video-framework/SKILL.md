@@ -1,6 +1,6 @@
 ---
 name: vibe-video-framework
-description: 用代码从头画一部讲故事的短视频（几十秒到几分钟）：定题查证、讲法、按配乐小节排的小节表、故事小样、电影感画面、立体算出来的人和手、字幕、自写配乐和音效、渲染、交片检查。不用视频生成模型，也不用素材。用户说“做个视频”“把这个故事/这篇稿子做成短片”“历史、人物、科普、商业故事短片”时用；只要其中一样也用：画人物、手画得不对、字幕停多久、配乐卡点、配音效、查穿帮。Make a cinematic story short entirely from code (Python, Skia, ffmpeg), including people and hands that hold up.
+description: 用代码从头画一部讲故事的短视频（几十秒到几分钟）：定题查证、讲法、按配乐小节排的小节表、故事小样、电影感画面、立体算出来的人和手、字幕、自写配乐和音效、渲染、交片检查。不用视频生成模型，也不用素材。用户说“做个视频”“把这个故事/这篇稿子做成短片”“历史、人物、科普、商业故事短片”时用；只要其中一样也用：画人物、手画得不对、节奏太快太慢、字幕停多久、配乐卡点、配音效、查穿帮。Make a cinematic story short entirely from code (Python, Skia, ffmpeg), including people and hands that hold up.
 ---
 
 # 用代码画一部短片
@@ -17,6 +17,8 @@ python3 <这个技能的目录>/scripts/new_film.py 我的片子     # 建片子
 cd 我的片子 && python3 make.py                           # 列出所有命令
 ```
 
+Windows 上没有 `python3` 这个命令，下面的都写成 `py`。
+
 你要写的是四个文件：`facts.md` 出处、`film.py` 小节表、`shots.py` 镜头、`score.py` 声音。`kit/` 是工具箱，拷给这部片子自己用的，不够用就直接改。
 
 ## 一步一步
@@ -25,13 +27,13 @@ cd 我的片子 && python3 make.py                           # 列出所有命�
 |---|---|---|---|
 | 1 | 定题、查证。每个数字、年份、原话都找到出处，记进 `facts.md` | | [story](references/story.md) |
 | 2 | 讲法：用五六句话把故事讲给用户听。**用户点头再往下** | | [story](references/story.md) |
-| 3 | 定曲子的速度，一句一行排进 `film.py`，改到每一句都来得及读。用户给了曲子，先量它的拍子 | `make.py song 曲子.mp3`、`make.py time` | [timing](references/timing.md) |
-| 4 | 故事小样：还没有画面，先看话和节奏。**发给用户看**，这一步改最便宜 | `make.py board` | [timing](references/timing.md) |
+| 3 | 定曲子的速度，挑一档快慢（`pace`：快、适中、慢，或者自己填数），一句一行排进 `film.py`，改到每一句都来得及读。用户给了曲子，先量它的拍子 | `make.py song 曲子.mp3`、`make.py time` | [timing](references/timing.md) |
+| 4 | 故事小样：还没有画面，先看话和节奏。**发给用户看，问一句快慢合不合适**，这一步改最便宜 | `make.py board`、`make.py pace` | [timing](references/timing.md) |
 | 5 | 定样子：先画三镜，最难的一镜、有人有手的一镜、最安静的一镜。**发三张大图** | `make.py still 名字 秒` | [picture](references/picture.md)、[people-and-hands](references/people-and-hands.md) |
 | 6 | 一镜一镜画完。每画完三四镜就拼起来看，再看动的 | `make.py sheet`、`make.py clip 名字` | 同上 |
 | 7 | 曲子和音效 | `make.py sound` | [sound](references/sound.md) |
 | 8 | 粗剪，半尺寸，快。**发给用户看** | `make.py all --half` | |
-| 9 | 精剪、查穿帮、封面、交片 | `make.py all`、`make.py check`、`make.py still cover` | [finish](references/finish.md) |
+| 9 | 精剪、查穿帮、封面、交片 | `make.py all`、`make.py check`、`make.py strip 秒`、`make.py cover` | [finish](references/finish.md) |
 
 用户说“直接做完”，就不用停下来等，但第 4、5 步自己照样要看。每页只在做到那一步的时候读。
 
@@ -63,7 +65,7 @@ cd 我的片子 && python3 make.py                           # 列出所有命�
 | 要什么 | 去哪 |
 |---|---|
 | 人、手 | [people-and-hands](references/people-and-hands.md)，工具是 `kit/figure.py`、`kit/hand.py` |
-| 字幕、节奏 | [timing](references/timing.md)，`kit/text.py`、`kit/film.py` |
+| 节奏、字幕 | [timing](references/timing.md)，`make.py pace`，`kit/film.py`、`kit/text.py` |
 | 配乐、音效 | [sound](references/sound.md)，`kit/sound.py` |
 | 光和后期 | [picture](references/picture.md)，`kit/light.py`、`kit/post.py` |
 | 查片 | [finish](references/finish.md)，`kit/check.py` |

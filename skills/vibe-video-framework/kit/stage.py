@@ -110,4 +110,4 @@ class Stage:
         return self
 
     def frame(self):
-        return to_array(self.sf)[..., :3]
+        return cv2.cvtColor(to_array(self.sf), cv2.COLOR_RGBA2RGB)

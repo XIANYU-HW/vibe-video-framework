@@ -1,5 +1,6 @@
 """字幕、片名、右上角的小牌、金句。一套字体，一个强调色，全片一条横线。"""
 from .draw import H, W, box, clamp, lin, out, oval, rad, smooth, text_path, text_width
+from .tools import Mistake
 
 WHITE, GOLD = '#f6f2ea', '#ffbd5c'
 WIDE = W > H
@@ -30,9 +31,18 @@ def split(s):
                 if best is None or abs(wa - wb) < best[0]:
                     best = (abs(wa - wb), a, b, wa / (wa + wb))
     if best is None:
-        raise ValueError(f'这句字幕太长，一行放不下，也没有逗号可以分：{s}')
+        raise Mistake(f'这句字幕放不下：{s}。一行大约 {int(LINE / SIZES[-1])} 个字；长的在逗号、冒号那里分两段先后出，每一段也不能超')
     _, a, b, k = best
     return [(a, _fit(a), 0.0), (b, _fit(b), k)]
+
+
+def fits(s):
+    """这句字幕一行，或者分两段，放不放得下。"""
+    try:
+        split(s)
+    except Mistake:
+        return False
+    return True
 
 
 def _floor(pen, a):

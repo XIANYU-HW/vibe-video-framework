@@ -1,7 +1,7 @@
-"""查一查这台电脑能不能跑：Python、要装的库、ffmpeg、中文字体、几个核。
+"""查一查这台电脑能不能跑：Python、要装的库、压片子的 ffmpeg、中文字体、几个核。
 
     python3 doctor.py            只查
-    python3 doctor.py --install  缺的 Python 库顺手装上
+    python3 doctor.py --install  缺的库顺手装上，ffmpeg 也在里头
 """
 import importlib.metadata as meta
 import os
@@ -11,8 +11,12 @@ import sys
 import sysconfig
 from pathlib import Path
 
+for out in (sys.stdout, sys.stderr):                                             # Windows 的窗口默认不是 UTF-8，中文会打不出来
+    if hasattr(out, 'reconfigure'):
+        out.reconfigure(encoding='utf-8', errors='replace')
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-NEED = {'skia-python': '138', 'numpy': '1.24', 'opencv-python-headless': '4.8'}
+NEED = {'skia-python': '138', 'numpy': '1.24', 'opencv-python-headless': '4.8', 'imageio-ffmpeg': '0.4'}
+PIP = '-m pip install --only-binary :all:'                                       # 只要编译好的，不在这台电脑上从头编译
 
 
 def newer(a, b):
@@ -20,54 +24,73 @@ def newer(a, b):
     return n(a) >= n(b)
 
 
+def version(name):
+    try:
+        return meta.version(name)
+    except meta.PackageNotFoundError:
+        return None
+
+
 def main():
-    bad = []
+    bad, py = [], Path(sys.executable).name
 
     def say(ok, text, fix=''):
         print(('  好  ' if ok else '  缺  ') + text + ('' if ok or not fix else f'\n        {fix}'))
         if not ok:
             bad.append(text)
 
-    say(sys.version_info >= (3, 10), f'Python {sys.version.split()[0]}', '要 3.10 以上')
+    say(sys.version_info >= (3, 10), f'Python {sys.version.split()[0]}', '要 3.10 以上，python.org 下载')
     lack = []
     for name, least in NEED.items():
-        have = next((v for n in ([name, 'opencv-python'] if 'opencv' in name else [name]) if (v := version(n))), None)
+        have = next((v for n in ([name, 'opencv-python', 'opencv-contrib-python'] if 'opencv' in name else [name]) if (v := version(n))), None)
+        if name == 'imageio-ffmpeg' and not have and shutil.which('ffmpeg'):
+            continue                                                             # 电脑里自己装了 ffmpeg，就用那份
         if not have or not newer(have, least):
             lack.append(f'{name}>={least}')
-        say(bool(have) and newer(have, least), f'{name} {have or ""}', f'pip install "{name}>={least}"')
+        say(bool(have) and newer(have, least), f'{name} {have or ""}', f'{py} {PIP} "{name}>={least}"')
     if lack and '--install' in sys.argv:
         if sys.prefix == sys.base_prefix and Path(sysconfig.get_path('stdlib'), 'EXTERNALLY-MANAGED').exists():
             print('这个 Python 归系统管，不让直接装库。先建一个单独的环境，以后都用它：\n'
                   '  python3 -m venv ~/film-env && source ~/film-env/bin/activate\n然后再跑一次这个脚本。')
             return 1
-        subprocess.run([sys.executable, '-m', 'pip', 'install', *lack], check=True)
-        print('装好了，再跑一次这个脚本。')
-        return 1
-    for tool in ('ffmpeg', 'ffprobe'):
-        say(bool(shutil.which(tool)), tool, 'Mac：brew install ffmpeg；Ubuntu：apt install ffmpeg；Windows：winget install ffmpeg')
-    if shutil.which('ffmpeg'):
-        codecs = subprocess.run(['ffmpeg', '-hide_banner', '-encoders'], capture_output=True, text=True).stdout
-        say('libx264' in codecs, 'ffmpeg 里的 libx264', '这个 ffmpeg 压不了 H.264，换一个完整版')
+        if subprocess.run([sys.executable, *PIP.split(), *lack]).returncode:
+            print('没装上。国内网络慢就换个源：在上面那句后面加 -i https://pypi.tuna.tsinghua.edu.cn/simple')
+            return 1
+        print('装好了，再查一遍：\n', flush=True)
+        return subprocess.run([sys.executable, __file__]).returncode
     if not lack:
         try:
             from kit.draw import font_name
         except ImportError as e:
-            say(False, f'skia 载入不了（{e}）', 'Ubuntu：apt install libegl1 libgl1 libfontconfig1')
+            say(False, f'skia 载入不了（{e}）', 'Ubuntu：sudo apt install libegl1 libgl1 libfontconfig1；'
+                'Windows：装微软的 VC++ 运行库，https://aka.ms/vc14/vc_redist.x64.exe')
         else:
-            for kind, cn in (('sans', '黑体'), ('serif', '宋体')):
-                found = font_name(kind)
-                say(bool(found), f'中文{cn} {found or ""}', 'Ubuntu：apt install fonts-noto-cjk；别的系统装思源黑体、思源宋体')
-    n = os.cpu_count() or 1
-    print(f'  {n} 个核。样片那样的画面，正式尺寸一格一秒上下，一分钟的片子大约要渲 {max(1, round(1800 * 1.05 / n / 60))} 分钟，半尺寸快一半')
-    print('都齐了。' if not bad else f'还差 {len(bad)} 样。')
+            rest(say, font_name)
+    print('都齐了。' if not bad else f'还差 {len(bad)} 样，照上面说的补。Python 的库不用一个个装，后面加 --install 就行。')
     return 1 if bad else 0
 
 
-def version(name):
-    try:
-        return meta.version(name)
-    except meta.PackageNotFoundError:
-        return None
+def rest(say, font_name):
+    """库都有了，再看字体、ffmpeg、能同时开几个。"""
+    from kit.render import memory, workers
+    from kit.tools import ffmpeg
+
+    own = []
+    for kind, cn in (('sans', '黑体'), ('serif', '宋体')):
+        found = font_name(kind)
+        say(bool(found), f'中文{cn} {found or ""}', 'Ubuntu：sudo apt install fonts-noto-cjk；别的系统装思源黑体、思源宋体（都免费）')
+        if found and not found.startswith(('Noto', 'Source Han', '思源')):
+            own.append(found)
+    if own:
+        print(f'  看  {"、".join(own)} 是系统自带的字体，能用；片子要拿去赚钱，最好装一套思源黑体、思源宋体（开源、能商用、不要钱），装上会自动先用')
+    got = subprocess.run([ffmpeg(), '-hide_banner', '-encoders'], capture_output=True).stdout.decode('utf-8', 'replace')
+    say('libx264' in got, f'压片子的 ffmpeg：{ffmpeg()}', f'这份压不了 H.264，换一份：{Path(sys.executable).name} -m pip install imageio-ffmpeg')
+    n = workers()
+    print(f'  {os.cpu_count()} 个核、{memory():.0f} GB 内存，渲染时会同时开 {n} 个进程。'
+          f'样片那样的画面，一分钟的片子正式尺寸大约 {max(1, round(1800 * EACH / n / 60))} 分钟，半尺寸快一倍多')
+
+
+EACH = 0.8 if os.name != 'nt' else 1.3                                           # 一格几秒，连压片在内，拿样片量的
 
 
 if __name__ == '__main__':

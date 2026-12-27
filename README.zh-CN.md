@@ -18,7 +18,7 @@
 |---|---|
 | [`SKILL.md`](skills/vibe-video-framework/SKILL.md) | 从定题到交片一共九步，每一步用哪条命令、读哪一页；还有 Opus 5.6 做片子最容易犯的九个毛病 |
 | [`references/`](skills/vibe-video-framework/references/) | 六页做法：[讲法](skills/vibe-video-framework/references/story.md)、[时间](skills/vibe-video-framework/references/timing.md)、[画面](skills/vibe-video-framework/references/picture.md)、[人和手](skills/vibe-video-framework/references/people-and-hands.md)、[声音](skills/vibe-video-framework/references/sound.md)、[查片和封面](skills/vibe-video-framework/references/finish.md)。做到哪步读哪页 |
-| `kit/` | 工具箱，三千多行：画布和光、分层的镜头、逐格的后期、立体的人和手、字幕、小节表、配乐和音效、渲染、交片前自查 |
+| `kit/` | 工具箱，不到四千行：画布和光、分层的镜头、逐格的后期、立体的人和手、字幕、小节表、配乐和音效、渲染、交片前自查 |
 | `examples/two_noons/` | 一部做完的片子，每一镜示范一样东西 |
 | `template/`、`scripts/` | 空片子的样子；查环境、建新片子的两个小脚本 |
 
@@ -36,6 +36,18 @@
 
 人给的是一套通用的小人，换脸型、发型、衣服、帽子都是改参数。你自己片子里的主角，照 [人和手](skills/vibe-video-framework/references/people-and-hands.md) 那一页去捏。
 
+## 节奏自己定
+
+快慢没有标准答案，所以是一个选项。`film.py` 里写 `pace='快'`、`'适中'` 或者 `'慢'`，也可以自己填一秒读几个字，工具就照着量每一句够不够看。`make.py pace` 把整部片子一句一条排开，最紧的、最松的各挑三句：
+
+```
+  6 ~  4.0 秒 ██████████████░░░░░░  纽约正午，华盛顿才十一点四十八
+  7 ~  3.0 秒 ████████████░░░  光是匹兹堡，就走着六种时间
+  8    4.0 秒 ████████████░░░░░░░░  1883 年，铁路公司决定一起对表
+```
+
+█ 是看明白、读完要花的，░ 是余下的，`~` 是画面里另外还有东西要看。它只提醒，不拦着。看的人说“看不过来”“拖”“一路都在赶”，多半是哪里的事、先动哪几句，[时间](skills/vibe-video-framework/references/timing.md)那一页有一张表。
+
 ## 安装
 
 ```bash
@@ -45,7 +57,7 @@ mkdir -p ~/.claude/skills && cp -r vibe-video-framework/skills/* ~/.claude/skill
 python3 ~/.claude/skills/vibe-video-framework/scripts/doctor.py --install
 ```
 
-要有 Python 3.10 以上、ffmpeg 和一套中文黑体、宋体（思源就行）。最后那条命令会查缺什么，Python 的库顺手装上。不需要显卡。
+Windows、Mac、Linux 都能跑（Windows 上 `python3` 写成 `py`），不需要显卡。要有 Python 3.10 以上，和一套中文黑体、宋体；最后那条命令会查缺什么，要用的库连同压片子的 ffmpeg 一起装好。系统自带的字体也能用，片子要拿去赚钱的话，最好换成思源黑体、思源宋体，免费、能商用。
 
 其他支持 Agent Skills、又能跑代码的工具，把 `skills/vibe-video-framework` 这个文件夹放进它的技能目录就行。
 
@@ -56,6 +68,7 @@ python3 ~/.claude/skills/vibe-video-framework/scripts/doctor.py --install
 - “做一条一分钟的短片，讲讲键盘为什么是这么排的”
 - “这是我的文稿，做成短片，配乐用这首曲子”
 - “先出一个故事小样，我看看节奏”
+- “这条看着有点赶，帮我看看是哪几句，别整条都放慢”
 - “画一个人坐在桌边写信，手要对”
 - “这条片子里的手看着怪，帮我查查是哪里不对”
 
@@ -68,7 +81,7 @@ python3 ~/.claude/skills/vibe-video-framework/scripts/new_film.py 试试 --examp
 cd 试试 && python3 make.py all
 ```
 
-4 个核、没有显卡，48 秒的正式画质大约渲 7 分钟。
+4 个核、没有显卡，48 秒的正式画质大约渲 5 分钟。
 
 ## 作为插件安装
 
@@ -84,7 +97,7 @@ cd 试试 && python3 make.py all
 - 出来的是有电影感的插画，不是写实照片，也不是动画片那种卡通。
 - 人能站、坐、走、伸手、拿东西、低头转头。跑、跳、打架、两个人拉扯还不会。脸是通用的，要像某个真人，得对着照片一点点调。
 - 默认横屏 1920×1080、30 帧；竖屏也能做，建片子的时候加 `--portrait`。
-- 一句字幕停多久，是按中文的阅读速度算的，别的语言要自己改那个数。
+- 一句字幕停多久，按中文的阅读速度算，快慢可以选；英文按两个字母算一个字，别的语言自己填一秒读几个字。
 - 自己合成的配乐是钢琴、弦乐和钟表声，垫得住，比不上一首好曲子。用现成的曲子，请先确认你有权用。
 - Claude 听不到声音，也看不到连续的运动。工具能量的都量了，最后还是要你自己从头看一遍。
 - 样片只有一部，别的题材出来什么样，还要靠你试。

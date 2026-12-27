@@ -3,7 +3,7 @@
   "owner": { "name": "废纸收藏家 (XIANYU-HW)" },
   "metadata": {
     "description": "让 Claude 用代码从头画出一部讲故事的短片",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "plugins": [
     {

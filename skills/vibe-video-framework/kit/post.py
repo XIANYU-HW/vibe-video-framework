@@ -48,50 +48,78 @@ _r2 = ((_x - W / 2) / (W / 2)) ** 2 + ((_y - H / 2) / (H / 2)) ** 2
 _VIG = (1 - .20 * _r2 - .09 * _r2 * _r2)[..., None]
 
 
-def _zoom(ch, k):
+_SQUARE = (np.arange(256, dtype=np.float32) / 255) ** 2                                  # 0–255 换成线性的光
+_BAND = 24                                                                          # 一次算多少行：一条一条算，数都在缓存里，比整张算快一倍
+
+
+def _shift(light, c, k):
+    """红和蓝各放大缩小一点点，边上就有极轻的色散。"""
     m = np.float32([[k, 0, (1 - k) * W / 2], [0, k, (1 - k) * H / 2]])
-    return cv2.warpAffine(ch, m, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    ch = cv2.warpAffine(cv2.extractChannel(light, c), m, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    cv2.insertChannel(ch, light, c)
 
 
 def finish(img, look=LAMP, n=0, clean=None):
-    """img 是带字的一格（RGB, uint8），clean 是同一格不带字的，n 是第几格。"""
-    f = img.astype(np.float32) / 255
-    light = f * f
-    src = light if clean is None else (clean.astype(np.float32) / 255) ** 2
+    """img 是带字的一格（RGB, uint8），clean 是同一格不带字的，n 是镜头里第几格，颗粒照它换。"""
+    light = cv2.LUT(img, _SQUARE)
     # 泛光：只有真正亮的地方才漫，近的一圈、中的一圈、远的一大片加起来
-    s = cv2.resize(src, (W // 4, H // 4), interpolation=cv2.INTER_AREA)
+    s = cv2.resize(light if clean is None else cv2.LUT(clean, _SQUARE), (W // 4, H // 4), interpolation=cv2.INTER_AREA)
     lum = s.max(2) * .45 + (s @ np.array([.21, .72, .07], np.float32)) * .55
     k = np.clip((lum - .44) / .45, 0, 1)
-    s = s * (k * k * (3 - 2 * k))[..., None]
+    s *= (k * k * (3 - 2 * k))[..., None]
     far = cv2.GaussianBlur(cv2.resize(s, (W // 16, H // 16), interpolation=cv2.INTER_AREA), (0, 0), 9)
-    light += look.bloom * (cv2.resize(cv2.GaussianBlur(s, (0, 0), 3), (W, H)) * .30
-                           + cv2.resize(cv2.GaussianBlur(s, (0, 0), 11), (W, H)) * .42
-                           + cv2.resize(far, (W, H), interpolation=cv2.INTER_CUBIC) * .55)
-    light[..., 0] = _zoom(light[..., 0], 1.0011)
-    light[..., 2] = _zoom(light[..., 2], .9989)
-    light *= 1 - (1 - _VIG) * look.vignette
-    light = light * (1 + light * .08) / (1 + light * .42) * 1.30
-    o = np.sqrt(np.clip(light, 0, None))
-    o = np.clip(.5 + (o - .5) * look.contrast, 0, None)
-    o = o * (1 - look.lift) + look.lift
-    mean = o.mean(2, keepdims=True)
-    o = mean + (o - mean) * look.sat
-    if look.deblue:
-        extra = np.clip(o[..., 2] - np.maximum(o[..., 0], o[..., 1]), 0, None) * look.deblue
-        o[..., 2] -= extra
-        o += extra[..., None] * .24
-    hi = np.array([look.warm, 0, -look.warm], np.float32)
-    lo = np.array([0, look.cool * .6, look.cool], np.float32)
-    o = (o * (1 + hi * mean) + lo * (1 - mean)) * look.gain
-    # 高光收肩：按颜色不变往下压，白纸和窗不糊成一片白
-    top = o.max(2, keepdims=True)
-    o *= np.where(top > .78, (.78 + .22 * (1 - np.exp(-np.clip(top - .78, 0, None) / .22))) / np.maximum(top, 1e-6), 1)
+    s = cv2.GaussianBlur(s, (0, 0), 3) * .30 + cv2.GaussianBlur(s, (0, 0), 11) * .42 + cv2.resize(far, (W // 4, H // 4), interpolation=cv2.INTER_CUBIC) * .55
+    cv2.scaleAdd(cv2.resize(s, (W, H)), look.bloom, light, light)
+    _shift(light, 0, 1.0011)
+    _shift(light, 2, .9989)
+    ink = None
+    if clean is not None and not np.array_equal(img, clean):
+        ink = np.where(cv2.subtract(img, clean).max(2) > 14, np.float32(1), np.float32(0))
+        ink = cv2.GaussianBlur(ink, (0, 0), 1.2)
     g = _GRAINS[n % 6]
     g = g[::-1] if (n // 6) % 2 else g
-    g = (g[:, ::-1] if (n // 12) % 2 else g)[..., None] * look.grain
-    o += g * (.35 + .65 * (1 - np.abs(2 * mean - 1)))
-    if clean is not None:
-        ink = ((img.astype(np.int16) - clean.astype(np.int16)).max(2) > 14).astype(np.float32)
-        ink = cv2.GaussianBlur(ink, (0, 0), 1.2)[..., None]
-        o = o * (1 - ink) + (f + g * .5) * ink
-    return np.clip(o * 255 + .5, 0, 255).astype(np.uint8)
+    g = g[:, ::-1] if (n // 12) % 2 else g
+    out = np.empty((H, W, 3), np.uint8)
+    for y in range(0, H, _BAND):
+        r = slice(y, y + _BAND)
+        out[r] = _tone(light[r], look, _VIG[r], g[r, :, None] * look.grain, None if ink is None else ink[r, :, None], img[r])
+    return out
+
+
+def _tone(light, look, vig, grain, ink, img):
+    """一条横的，从光变成最后的颜色。"""
+    light *= 1 - (1 - vig) * look.vignette
+    light *= (1 + light * .08) / (1 + light * .42) * 1.30
+    o = np.sqrt(np.maximum(light, 0, out=light), out=light)
+    o -= .5
+    o *= look.contrast
+    o += .5
+    np.maximum(o, 0, out=o)
+    o *= 1 - look.lift
+    o += look.lift
+    red, green, blue = o[..., 0], o[..., 1], o[..., 2]
+    mean = ((red + green + blue) / 3)[..., None]
+    o -= mean
+    o *= look.sat
+    o += mean
+    if look.deblue:
+        extra = np.maximum(blue - np.maximum(red, green), 0) * look.deblue
+        blue -= extra
+        o += (extra * .24)[..., None]
+    dark = 1 - mean[..., 0]
+    red *= 1 + look.warm * mean[..., 0]
+    green += look.cool * .6 * dark
+    blue *= 1 - look.warm * mean[..., 0]
+    blue += look.cool * dark
+    o *= look.gain
+    # 高光收肩：按颜色不变往下压，白纸和窗不糊成一片白
+    top = np.maximum(np.maximum(red, green), blue)
+    if top.max() > .78:
+        o *= np.where(top > .78, (.78 + .22 * (1 - np.exp(-np.maximum(top - .78, 0) / .22))) / np.maximum(top, 1e-6), 1)[..., None]
+    o += grain * (.35 + .65 * (1 - np.abs(2 * mean - 1)))
+    if ink is not None:                                                             # 字照原样，不调色
+        o *= 1 - ink
+        o += (img.astype(np.float32) / 255 + grain * .5) * ink
+    o *= 255
+    o += .5
+    return np.clip(o, 0, 255, out=o).astype(np.uint8)

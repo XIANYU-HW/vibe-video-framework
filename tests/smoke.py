@@ -3,7 +3,6 @@
     python3 tests/smoke.py          两三分钟，要先装好依赖（scripts/doctor.py 会查）
     python3 tests/smoke.py 目录      产物留在那个目录里，自己看
 """
-import json
 import pathlib
 import re
 import subprocess
@@ -15,13 +14,20 @@ import wave
 import cv2
 import numpy as np
 
+for out in (sys.stdout, sys.stderr):
+    if hasattr(out, 'reconfigure'):
+        out.reconfigure(encoding='utf-8', errors='replace')
 SKILL = pathlib.Path(__file__).resolve().parents[1] / 'skills' / 'vibe-video-framework'
+sys.path.insert(0, str(SKILL))
+from kit.check import about
+from kit.film import Film, Row
+
 NEW = SKILL / 'scripts' / 'new_film.py'
 fail = []
 
 
 def run(*args, cwd=None, ok=True):
-    r = subprocess.run([sys.executable, *map(str, args)], cwd=cwd, capture_output=True, text=True)
+    r = subprocess.run([sys.executable, *map(str, args)], cwd=cwd, capture_output=True, text=True, encoding='utf-8', errors='replace')
     if ok and r.returncode:
         fail.append(f'{" ".join(map(str, args))} 出错：\n{(r.stderr or r.stdout)[-1500:]}')
     return r
@@ -50,17 +56,51 @@ def new_film(top):
 
 def every_command(film):
     expect('全长 10.0 秒' in run('make.py', 'time', cwd=film).stdout, '小节表')
+    expect('最紧的三句' in run('make.py', 'pace', cwd=film.parent / '样片').stdout, '整条片子的松紧')
     run('make.py', 'still', 'lamp', '1', cwd=film)
-    run('make.py', 'still', 'cover', cwd=film)
     expect(size(film / 'out/still/lamp_1.0.jpg') == (1920, 1080), '一张大图')
-    expect(size(film / 'out/still/cover.jpg') == (1920, 1080), '封面')
+    run('make.py', 'cover', cwd=film)
+    expect(size(film / 'out/cover.jpg') == (1920, 1080) and size(film / 'out/cover_phone.jpg') == (320, 180), '封面，和手机上那么小的一张')
     run('make.py', 'board', cwd=film)
     expect((film / 'out/board.mp4').exists(), '故事小样')
+    wrong = run('make.py', 'still', 'nobody', '1', cwd=film, ok=False)
+    expect(wrong.returncode and 'shot_nobody' in wrong.stderr and 'Traceback' not in wrong.stderr, '名字写错，说一句就停')
+
+
+def whole_film(film):
     run('make.py', 'all', '--half', cwd=film)
-    probe = ['ffprobe', '-v', 'error', '-of', 'json', '-show_entries', 'format=duration:stream=codec_type,width', film / 'out/film_half.mp4']
-    got = json.loads(subprocess.run(probe, capture_output=True, text=True).stdout or '{}')
-    kinds = {s['codec_type'] for s in got.get('streams', [])}
-    expect(kinds == {'video', 'audio'} and abs(float(got['format']['duration']) - 10) < .1, '整片，有画面有声音，10 秒')
+    done = film / 'out/film_half.mp4'
+    v = about(done) if done.exists() else {}
+    expect((v.get('w'), v.get('h'), v.get('fps'), v.get('sound')) == (960, 540, 30, True) and abs(v['seconds'] - 10) < .1, f'整片，有画面有声音，10 秒：{v}')
+    again = run('make.py', 'all', '--half', cwd=film).stdout
+    expect('要画 0 格' in again, '再跑一次，什么都不用重画')
+    p = film / 'shots.py'
+    p.write_text(p.read_text(encoding='utf-8').replace('def shot_door(t, T):', 'def shot_door(t, T):\n    t = t + 0', 1), encoding='utf-8')
+    again = run('make.py', 'all', '--half', cwd=film).stdout
+    expect('300 格，要画 120 格' in again, '改了一镜，只重画那一镜')
+    run('make.py', 'strip', '3', cwd=film)
+    expect(bool(size(film / 'out/strip.jpg')), '连着二十四格，拼成一张')
+
+
+def full_size(film):
+    """正式尺寸只渲一部三秒的，再让它自己查一遍。"""
+    text = "from kit.film import Film, Row\nFILM = Film('三秒', bpm=120, pace='快', rows=[Row(0, 1.5, 'lamp', '第一句，十来个字最好读')])\n"
+    (film / 'film.py').write_text(text, encoding='utf-8')
+    run('make.py', 'all', cwd=film)
+    got = run('make.py', 'check', cwd=film).stdout
+    print(got)
+    expect('没有别的要改' in got and '没有一闪而过的坏格' in got, '交片之前的检查')
+
+
+def pace():
+    rows = [Row(0, 1, 'a', '十二个字的一句话要读多久呢')]
+    late = {p: bool(Film('试', 120, rows, pace=p).need(rows[0])[1] > 2) for p in ('快', '适中', '慢', 'fast', 'slow', (20, .1))}
+    expect(late == {'快': False, '适中': True, '慢': True, 'fast': False, 'slow': True, (20, .1): False}, f'快、适中、慢，各算各的：{late}')
+    try:
+        Film('试', 120, rows, pace='飞快')
+        expect(False, '没有这一档，要说出来')
+    except ValueError as e:
+        expect('适中' in str(e), '没有这一档，会说有哪几档')
 
 
 def portrait(top):
@@ -109,10 +149,13 @@ def pages(top):
 def main(top):
     t = time.time()
     film = new_film(top)
+    pace()
     every_command(film)
+    whole_film(film)
     portrait(top)
     a_song(film)
     pages(top)
+    full_size(film)
     print('\n'.join(['', *fail]) if fail else f'全过，用了 {time.time() - t:.0f} 秒。')
     return 1 if fail else 0
 

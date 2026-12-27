@@ -92,7 +92,7 @@ def shot_door(t, T):
     return st
 
 
-# ---------- 封面：python3 make.py still cover ----------
+# ---------- 封面：python3 make.py cover ----------
 
 
 def shot_cover(t, T):

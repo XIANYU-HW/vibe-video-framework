@@ -2,15 +2,22 @@ name: check
 on: [push, pull_request]
 jobs:
   check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: "3.10" }
+          - { os: macos-latest, python: "3.12" }
+          - { os: windows-latest, python: "3.13" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - run: python3 tests/check.py
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-cjk libegl1 libgl1 libfontconfig1
-      - run: python3 skills/vibe-video-framework/scripts/doctor.py --install || true
-      - run: python3 skills/vibe-video-framework/scripts/doctor.py
-      - run: python3 tests/smoke.py
+          python-version: ${{ matrix.python }}
+      - run: python tests/check.py
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk libegl1 libgl1 libfontconfig1
+      - run: python skills/vibe-video-framework/scripts/doctor.py --install
+      - run: python tests/smoke.py
