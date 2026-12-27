@@ -5,6 +5,7 @@
 import pathlib
 import re
 import subprocess
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 import cv2
@@ -27,11 +28,6 @@ def about(path):
                 seconds=int(t[1]) * 3600 + int(t[2]) * 60 + float(t[3]))
 
 
-def _filter(path, *args):
-    p = subprocess.run([ffmpeg(), '-hide_banner', '-nostats', '-i', str(path), *args, '-f', 'null', '-'], capture_output=True)
-    return p.stderr.decode('utf-8', 'replace')
-
-
 def run(film, shots, out):
     bad = []
     say = lambda ok, s: (print(('  好  ' if ok else '  改  ') + s), None if ok else bad.append(s))
@@ -47,12 +43,9 @@ def run(film, shots, out):
     print('二、片子')
     v = about(path)
     a = v['sound']
-    with ThreadPoolExecutor(2) as pool:                                        # 两样都要把片子从头过一遍，一起过
-        odd = pool.submit(flicker, path, {s[1] for s in film.shots})
-        log = _filter(path, '-vf', 'blackdetect=d=0.3:pix_th=0.06,freezedetect=n=-62dB:d=0.7',
-                      *(['-af', 'ebur128=peak=true,silencedetect=n=-50dB:d=2'] if a else ['-an']))
-        odd = odd.result()
-    sec = int(re.findall(r'frame=\s*(\d+)', log)[-1]) / v['fps']
+    middle = {(a + b) // 2: name for name, a, b, _ in film.shots}
+    n, odd, small, log = through(path, v, {s[1] for s in film.shots}, middle)
+    sec = n / v['fps']
     say(abs(sec - film.seconds) < .05, f'画面 {sec:.2f} 秒，小节表 {film.seconds:.2f} 秒' + ('' if abs(sec - film.seconds) < .05 else '。小节表改过，重跑 make.py all'))
     say((v['w'], v['h'], v['pix']) == (render.W, render.H, 'yuv420p'), f'{v["w"]}x{v["h"]} {v["pix"]}，一秒 {v["fps"]:g} 格')
     black = re.findall(r'black_start:([\d.]+) black_end:([\d.]+)', log)
@@ -69,7 +62,9 @@ def run(film, shots, out):
         if quiet:
             print(f'  看  第 {"、".join(quiet)} 秒起有两秒以上没声音，是故意的吗')
     print('三、画面')
-    look(film, path)
+    for f, name in middle.items():                                             # 每个镜头中间一格
+        if f in small and (notes := judge(small[f])[0]):
+            print(f'  看  {name}：' + '；'.join(notes))
     for f, x, y, n in odd[:12]:
         print(f'  看  第 {f / film.fps:.2f} 秒（第 {f} 格）横 {x} 竖 {y} 那一块只坏了一格{f"，三秒里还有 {n - 1} 下" if n > 1 else ""}：'
               f'{shot_at(film, f)}。灯闪、说话张嘴是有意的，别的就是画法里有东西一闪')
@@ -108,30 +103,28 @@ def facts(film):
     print('  好  字幕里的数字都在 facts.md 里' if not lost else f'  看  字幕里的 {"、".join(lost)} 在 facts.md 里找不到。查到出处再写，查不到就别写')
 
 
-def look(film, path):
-    """每个镜头中间一格：亮度的重心落在哪、底下是不是死黑、有没有一大片蓝。"""
-    for (name, *_), f in zip(film.shots, grab(path, [(a + b) // 2 for _, a, b, _ in film.shots], film.fps)):
-        notes = judge(f)[0] if f is not None else []
-        if notes:
-            print(f'  看  {name}：' + '；'.join(notes))
-
-
-def flicker(path, cuts):
-    """只坏一格的地方：这一格和前后两格都不一样，前后两格自己却一样。东西闪一下、胳膊少一块，正常放的时候只觉得哪儿晃了一下，说不出来。"""
-    v = about(path)
+def through(path, v, cuts, keep):
+    """整片从头过一遍，只解码一次：黑场、停住、响度由 ffmpeg 边走边量，缩小的画面送过来，查只坏一格的地方。
+    只坏一格，就是这一格和前后两格都不一样，前后两格自己却一样。东西闪一下、胳膊少一块，正常放的时候只觉得哪儿晃了一下，说不出来。
+    返回 (一共几格, 坏的那几处, keep 里点名的几格小图, ffmpeg 说的话)。"""
     w, h = (640, round(v['h'] * 640 / v['w'] / 2) * 2) if v['w'] >= v['h'] else (360, round(v['h'] * 360 / v['w'] / 2) * 2)
     k, area = v['w'] / w, w * h / 230400
-    cmd = [ffmpeg(), '-v', 'error', '-i', str(path), '-an', '-vf', f'scale={w}:{h}:flags=area', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']
-    p = subprocess.Popen(cmd, stdout=subprocess.PIPE)
+    graph = f'split[x][y];[x]scale={w}:{h}:flags=area[small];[y]blackdetect=d=0.3:pix_th=0.06,freezedetect=n=-62dB:d=0.7[seen]'
+    heard = ['-map', '0:a', '-af', 'ebur128=peak=true,silencedetect=n=-50dB:d=2'] if v['sound'] else []
+    said = tempfile.TemporaryFile()
+    p = subprocess.Popen([ffmpeg(), '-hide_banner', '-nostats', '-i', str(path), '-filter_complex', graph, '-map', '[small]', '-f', 'rawvideo',
+                          '-pix_fmt', 'rgb24', '-', '-map', '[seen]', *heard, '-f', 'null', '-'], stdout=subprocess.PIPE, stderr=said)
 
     def apart(a, b):
         d = cv2.absdiff(a, b)
         return cv2.max(cv2.max(d[..., 0], d[..., 1]), d[..., 2])
 
     a = b = d1 = None
-    n, seen = 0, {}
+    n, seen, small = 0, {}, {}
     while len(raw := p.stdout.read(w * h * 3)) == w * h * 3:
         c = np.frombuffer(raw, np.uint8).reshape(h, w, 3)
+        if n in keep:
+            small[n] = c
         d2 = apart(b, c) if b is not None else None
         if a is not None:
             m = ((cv2.min(d1, d2) > 22) & (cv2.dilate(apart(a, c), np.ones((3, 3), np.uint8)) < 12)).astype(np.uint8)
@@ -143,6 +136,9 @@ def flicker(path, cuts):
         a, b, d1 = b, c, d2
         n += 1
     p.wait()
+    said.seek(0)
+    log = said.read().decode('utf-8', 'replace')
+    said.close()
     found = []
     for i, (total, most, x, y) in sorted(seen.items()):
         near = any(seen.get(i + d, (0,))[0] >= total / 6 for d in (-3, -2, -1, 1, 2, 3))      # 前后几格也在变的是动作快，不是坏
@@ -153,7 +149,7 @@ def flicker(path, cuts):
             same[-1][3] += 1
         else:
             found.append([i, x, y, 1])
-    return found
+    return n, found, small, log
 
 
 def grab(path, frames, fps):
