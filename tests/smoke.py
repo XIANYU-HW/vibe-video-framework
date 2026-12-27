@@ -106,9 +106,9 @@ def whole_film(film):
     said = ['时间到了']
     while '时间到了' in said[-1] and len(said) < 13:                               # 一个进程，一次只给几秒，一口气画不完，看它接不接得上
         code = f"from kit.render import film_all; film_all(True, ['lamp', 'door'], {6 + 2 * len(said)})"
-        said.append(run('-c', code, cwd=film, VV_JOBS='1').stdout)
-    left = [int(re.search(r'要画 (\d+) 格', s)[1]) for s in said[1:]]
-    expect(left == sorted(left, reverse=True) and '时间到了' not in said[-1], f'到点就停，再跑接着画：每次开头还剩 {left} 格')
+        said.append(run('-c', code, cwd=film, VV_JOBS='1', PYTHONUTF8='1').stdout)
+    left = [int(m[1]) for s in said if (m := re.search(r'要画 (\d+) 格', s))]
+    expect(len(left) == len(said) - 1 and left == sorted(left, reverse=True) and '时间到了' not in said[-1], f'到点就停，再跑接着画：每次开头还剩 {left} 格')
     run('make.py', 'all', '--half', cwd=film)
     done = film / 'out/film_half.mp4'
     v = about(done) if done.exists() else {}

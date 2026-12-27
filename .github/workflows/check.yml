@@ -18,6 +18,14 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python tests/check.py
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk libegl1 libgl1 libfontconfig1
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk libegl1 libgl1 libfontconfig1 python3-venv
       - run: python skills/vibe-video-framework/scripts/doctor.py --install
       - run: python tests/smoke.py
+      - name: a Python that refuses direct installs
+        if: runner.os != 'Windows'
+        run: |
+          py=/usr/bin/python3; [ -x /opt/homebrew/bin/python3 ] && py=/opt/homebrew/bin/python3
+          $py --version
+          $py skills/vibe-video-framework/scripts/doctor.py --install
+          $py skills/vibe-video-framework/examples/two_noons/make.py time | tail -2
+          test -d ~/film-env
