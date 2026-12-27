@@ -50,7 +50,7 @@ def new_film(top):
     run(NEW, film)
     expect((film / 'kit' / 'draw.py').exists(), '建新片子')
     expect('facts.md 还空着' in run(film / 'make.py', 'next', cwd=top).stdout, '在别的文件夹里跑也行，说得出下一步做什么')
-    expect('都齐了' in run(film / 'guide' / 'scripts' / 'doctor.py').stdout and (film / 'AGENTS.md').exists(), '片子自己带着说明，换一个 AI 也能接着做')
+    expect('都齐了' in run(film / 'guide' / 'scripts' / 'doctor.py').stdout and (film / 'AGENTS.md').exists() and (film / 'GEMINI.md').exists(), '片子自己带着说明，换一个 AI 也能接着做')
     expect(run(NEW, film, ok=False).returncode != 0, '文件夹里已经有东西，就不往里写')
     run(NEW, top / '样片', '--example')
     expect((top / '样片' / 'props.py').exists() and not (top / '样片' / 'out').exists(), '拷样片')

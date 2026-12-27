@@ -31,7 +31,8 @@ def main():
     skip = shutil.ignore_patterns('__pycache__', 'out', '*.pyc')
     shutil.copytree(HERE / ('examples/two_noons' if a.example else 'template'), to, dirs_exist_ok=True, ignore=skip)
     shutil.copytree(HERE / 'kit', to / 'kit', ignore=skip)
-    shutil.copy(HERE / 'template' / 'AGENTS.md', to)
+    for note in ('AGENTS.md', 'GEMINI.md'):                                      # Gemini CLI 只认后一个，里头就一行，指到前一个
+        shutil.copy(HERE / 'template' / note, to)
     for part in ('SKILL.md', 'references', 'examples', 'scripts/doctor.py'):     # 说明照原来的位置放，里头的链接都还对得上
         whole = (HERE / part).is_dir()
         (to / 'guide' / part).parent.mkdir(parents=True, exist_ok=True)
