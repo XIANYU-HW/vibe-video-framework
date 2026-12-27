@@ -1,4 +1,5 @@
-"""重画 references/images/ 里的两张对照图：手的各个角度，人的各种站法。改了 kit 里的手和人以后跑一次，用眼睛看。
+"""重画 references/images/ 里的两张对照图：手的各个角度，人的各种站法；再用字写一遍，存成 gallery.txt。
+改了 kit 里的手和人以后跑一次，用眼睛看。
 
     python3 tests/gallery.py [输出目录]
 """
@@ -14,6 +15,7 @@ sys.path[:0] = [str(ROOT)]
 import cv2
 
 from kit import *
+from kit.look import arm_from, facing, hand_seen
 
 INK, SMALL = '#f2ede2', '#cfc6b4'
 SOFT = Lamp(dx=-.7, dy=-.7, z=.75, amb=.40, rim='#ffe6bd', ra=.5, rw=2.2)
@@ -21,12 +23,12 @@ BRASS = [(0, '#5e3b16'), (.25, '#f2d08c'), (.5, '#c08a3c'), (1, '#5e3b16')]
 
 
 def wall(cells, across, w, h, path):
-    """一格一张小画，拼成一大张。cells 是 [(名字, 代码, 画的函数(pen))]。"""
-    rows = []
+    """一格一张小画，拼成一大张。cells 是 [(名字, 代码, 画的函数(pen))]，画的函数返回一句画出来是什么样。这几句也返回。"""
+    rows, said = [], []
     for i, (name, code, draw) in enumerate(cells):
         sf, pen = sheet(w, h, bg='#33322f')
         pen.fill(box(0, 0, w, h), rad((w * .4, h * .36), h * .8, [(0, '#6d665b'), (1, '#33322f')]))
-        draw(pen)
+        said.append(f'{code}\n    {name}。{draw(pen)}')
         pen.fill(box(0, h - 92, w, 92), '#1c1b1a', .82)
         pen.text(name, w / 2, h - 54, 28, INK, weight=700)
         pen.text(code, w / 2, h - 21, 17, SMALL, 'mono', 500)
@@ -37,6 +39,7 @@ def wall(cells, across, w, h, path):
         rows[-1].append(cell)
     cv2.imwrite(str(path), cv2.vconcat([cv2.hconcat(r) for r in rows]), [cv2.IMWRITE_JPEG_QUALITY, 86])
     print(path)
+    return said
 
 
 # ---------- 手 ----------
@@ -97,9 +100,10 @@ def hands(path):
             if thing:
                 thing(pen, h, x, y)
             h.front(pen)
+            return f'{hand_seen(h, side)}，{arm_from((far[0], -far[1]))}'
         return draw
 
-    wall([(name, code, one(*rest)) for name, code, *rest in kinds], 4, 480, 520, path)
+    return wall([(name, code, one(*rest)) for name, code, *rest in kinds], 4, 480, 520, path)
 
 
 # ---------- 人 ----------
@@ -117,9 +121,10 @@ def people(path):
             pen.fill(oval(x + 26, foot + 2, 120, 15), '#141312', .5, blur=8)
             if behind:
                 behind(pen, x)
-            p.draw(pen, x, foot, tall, lamp, holding=holding, face=face)
+            seen = p.draw(pen, x, foot, tall, lamp, holding=holding, face=face)
             if front:
                 front(pen, x)
+            return facing(seen['view'])
         return draw
 
     def chair(pen, x):
@@ -162,11 +167,13 @@ def people(path):
         ('低头，转头', '.stand(-30, look=(18, 16, 0))',
          one(Person('coat', '#5a5046', head=dict(width=1.0, jaw=.96)).stand(-30, look=(18, 16, 0)))),
     ]
-    wall(folk, 6, w, h, path)
+    return wall(folk, 6, w, h, path)
 
 
 if __name__ == '__main__':
     out = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'references' / 'images'
     out.mkdir(parents=True, exist_ok=True)
-    hands(out / 'hands.jpg')
-    people(out / 'people.jpg')
+    said = ['两张对照图，用字写一遍，给打不开图的用。挑一个最像的抄下来，再改。\n手还要写上 at（落在画面哪里）、shoulder（肩膀在哪）、size（多大）。'
+            '\n\n一、手（hands.jpg）\n', *hands(out / 'hands.jpg'),
+            '\n二、人（people.jpg）\n', *people(out / 'people.jpg')]
+    (out / 'gallery.txt').write_text('\n'.join(said) + '\n', encoding='utf-8')

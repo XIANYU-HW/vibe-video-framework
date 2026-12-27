@@ -2,9 +2,9 @@
 
 [English](README.md) · 中文
 
-让 Claude 用代码从头画出一部讲故事的短片。不用视频生成模型，也不用任何素材：画面、人、手、字幕、配乐、音效，全是 Python 一格一格算出来的。
+一个 Agent Skill：让 AI 用代码从头画出一部讲故事的短片。不用视频生成模型，也不用任何素材：画面、人、手、字幕、配乐、音效，全是 Python 一格一格算出来的。
 
-配 **Claude Opus 5.6** 用，强度开到 high。
+Claude Code、Codex、Gemini CLI、OpenCode、Cursor、Trae、CodeBuddy、通义灵码、Qwen Code、Kimi Code 都能装，[一条命令](#安装)。样片是用 **Claude Opus 5.6** 做的，换别的模型之前先看[用哪个模型](#用哪个模型)。
 
 ![样片预览](docs/preview.gif)
 
@@ -16,9 +16,9 @@
 
 | | |
 |---|---|
-| [`SKILL.md`](skills/vibe-video-framework/SKILL.md) | 从定题到交片一共九步，每一步用哪条命令、读哪一页；还有 Opus 5.6 做片子最容易犯的九个毛病 |
+| [`SKILL.md`](skills/vibe-video-framework/SKILL.md) | 从定题到交片一共九步，每一步用哪条命令、读哪一页；还有 AI 做片子容易犯的九个毛病，是在 Claude 上一条条攒下来的 |
 | [`references/`](skills/vibe-video-framework/references/) | 六页做法：[讲法](skills/vibe-video-framework/references/story.md)、[时间](skills/vibe-video-framework/references/timing.md)、[画面](skills/vibe-video-framework/references/picture.md)、[人和手](skills/vibe-video-framework/references/people-and-hands.md)、[声音](skills/vibe-video-framework/references/sound.md)、[查片和封面](skills/vibe-video-framework/references/finish.md)。做到哪步读哪页 |
-| `kit/` | 工具箱，不到四千行：画布和光、分层的镜头、逐格的后期、立体的人和手、字幕、小节表、配乐和音效、渲染、交片前自查 |
+| `kit/` | 工具箱，四千多行：画布和光、分层的镜头、逐格的后期、立体的人和手、字幕、小节表、配乐和音效、渲染、交片前自查 |
 | `examples/two_noons/` | 一部做完的片子，每一镜示范一样东西 |
 | `template/`、`scripts/` | 空片子的样子；查环境、建新片子的两个小脚本 |
 
@@ -50,16 +50,40 @@
 
 ## 安装
 
+电脑上有 [Node.js](https://nodejs.org) 的话，一条命令：
+
 ```bash
-git clone https://github.com/XIANYU-HW/vibe-video-framework
-mkdir -p ~/.claude/skills && cp -r vibe-video-framework/skills/* ~/.claude/skills/        # Claude Code，个人级
-# 或者拷到项目里的 .claude/skills/
-python3 ~/.claude/skills/vibe-video-framework/scripts/doctor.py --install
+npx skills add XIANYU-HW/vibe-video-framework -g
 ```
 
-Windows、Mac、Linux 都能跑（Windows 上 `python3` 写成 `py`），不需要显卡。要有 Python 3.10 以上，和一套中文黑体、宋体；最后那条命令会查缺什么，要用的库连同压片子的 ffmpeg 一起装好。系统自带的字体也能用，片子要拿去赚钱的话，最好换成思源黑体、思源宋体，免费、能商用。
+它会问装给哪几个工具，选你在用的。装好以后对你的 AI 说一句“用 vibe-video-framework，先查一下环境”，要用的库和压片子的 ffmpeg 它会一起装上。以后更新跑 `npx skills update -g`。
 
-其他支持 Agent Skills、又能跑代码的工具，把 `skills/vibe-video-framework` 这个文件夹放进它的技能目录就行。
+| 工具 | 装到哪 | 试过没有 |
+|---|---|---|
+| Claude Code | `~/.claude/skills/` | 样片就是用它做的 |
+| Codex、Gemini CLI、OpenCode | `~/.agents/skills/` | 装进去，它们认得出来 |
+| Kimi Code、Qwen Code | `~/.agents/skills/` | 它们的代码里读的就是这个文件夹，没登录进去看过 |
+| Cursor、GitHub Copilot | `~/.agents/skills/` | 照文档放的，没打开看过 |
+| Trae | `~/.trae/skills/`，国内版 `~/.trae-cn/skills/` | 照文档放的，没打开看过 |
+| CodeBuddy | `~/.codebuddy/skills/` | 照文档放的，没打开看过 |
+| 通义灵码 | `~/.lingma/skills/` | 照文档放的，没打开看过 |
+
+- **没有 Node.js**：把这个仓库下载下来，将里面的 `skills/vibe-video-framework` 整个文件夹拷进上面那一列。只想在一个项目里用，就拷进项目里的 `.agents/skills/`（Claude Code 是 `.claude/skills/`）。
+- **Gemini CLI** 自己也能装：`gemini skills install https://github.com/XIANYU-HW/vibe-video-framework --path skills`
+- **Claude Code** 还能当插件装，见[下面](#作为插件安装)。
+- **不想装**：下载这个仓库，用你的 AI 打开这个文件夹，直接说要做什么片子。[`AGENTS.md`](AGENTS.md) 会告诉它怎么走。
+- **有的电脑不让直接装库**（Mac 上 Homebrew 的 Python、新一点的 Ubuntu）：它会在你的用户文件夹里单独建一个 `film-env`，库都装在那里，不碰别的软件。不要了，删掉那个文件夹就行。
+
+Windows、Mac、Linux 都能跑，不需要显卡。要有 Python 3.10 以上，和一套中文黑体、宋体。系统自带的字体也能用，片子要拿去赚钱的话，最好换成思源黑体、思源宋体，免费、能商用。
+
+## 用哪个模型
+
+- **要能在你电脑上跑代码、存文件。** 只能聊天的网页版用不了。
+- **思考强度开高。** 样片用的是 Claude Opus 5.6，强度 high。
+- **最好能看图。** 看不了图的模型也能做：工具箱会把画面量成字和数说给它听，哪里太暗、什么被挡住、看见的是手心还是手背，都说得出来。可是好不好看它不知道，每画几镜，你替它看一眼。
+- **别的模型画成什么样，还要靠你试。** 装进各家工具、看不了图怎么办、命令跑久了被掐断怎么办，这些都备好了；从头到尾做过一部片子的，目前只有 Claude。
+
+整部片子要渲好几分钟，有的工具一条命令跑两分钟就会掐断，它会分几次画完。看见它一遍遍跑同一条命令，是正常的。
 
 ## 怎么用
 
@@ -72,12 +96,16 @@ Windows、Mac、Linux 都能跑（Windows 上 `python3` 写成 `py`），不需�
 - “画一个人坐在桌边写信，手要对”
 - “这条片子里的手看着怪，帮我查查是哪里不对”
 
+它没想到用这个技能的时候，就点名：Claude Code 里打 `/vibe-video-framework`，Codex 里打 `$vibe-video-framework`，别的说“用 vibe-video-framework 这个技能”。
+
 它会先把故事讲给你听，再给你看只有字的小样和三张大图，你点头了才往下画。在这几步改，比画完了再改便宜得多。
 
-想先看看它能做到什么样，把样片渲一遍：
+片子文件夹自己带着说明和样片。隔了几天，或者中途想换一个 AI，让它打开那个文件夹接着做就行：`make.py next` 看得出做到哪了，你定过的事记在里面的 `AGENTS.md`。
+
+想先看看它能做到什么样，对它说“把 vibe-video-framework 的样片渲一遍给我看”，或者自己跑：
 
 ```bash
-python3 ~/.claude/skills/vibe-video-framework/scripts/new_film.py 试试 --example
+python3 技能装到的地方/vibe-video-framework/scripts/new_film.py 试试 --example      # Windows 上 python3 写成 py
 cd 试试 && python3 make.py all
 ```
 
@@ -99,7 +127,7 @@ cd 试试 && python3 make.py all
 - 默认横屏 1920×1080、30 帧；竖屏也能做，建片子的时候加 `--portrait`。
 - 一句字幕停多久，按中文的阅读速度算，快慢可以选；英文按两个字母算一个字，别的语言自己填一秒读几个字。
 - 自己合成的配乐是钢琴、弦乐和钟表声，垫得住，比不上一首好曲子。用现成的曲子，请先确认你有权用。
-- Claude 听不到声音，也看不到连续的运动。工具能量的都量了，最后还是要你自己从头看一遍。
+- AI 多半听不到声音，也看不到连续的运动。工具能量的都量了，最后还是要你自己从头看一遍。
 - 样片只有一部，别的题材出来什么样，还要靠你试。
 
 ## 观感

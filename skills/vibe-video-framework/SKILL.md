@@ -1,27 +1,41 @@
 ---
 name: vibe-video-framework
-description: 用代码从头画一部讲故事的短视频（几十秒到几分钟）：定题查证、讲法、按配乐小节排的小节表、故事小样、电影感画面、立体算出来的人和手、字幕、自写配乐和音效、渲染、交片检查。不用视频生成模型，也不用素材。用户说“做个视频”“把这个故事/这篇稿子做成短片”“历史、人物、科普、商业故事短片”时用；只要其中一样也用：画人物、手画得不对、节奏太快太慢、字幕停多久、配乐卡点、配音效、查穿帮。Make a cinematic story short entirely from code (Python, Skia, ffmpeg), including people and hands that hold up.
+description: 用代码从头画一部讲故事的短视频（几十秒到几分钟）：定题查证、讲法、按配乐小节排的小节表、故事小样、电影感画面、立体算出来的人和手、字幕、自写配乐和音效、渲染、交片检查。不用视频生成模型，也不用素材。用户说“做个视频”“把这个故事/这篇稿子做成短片”“历史、人物、科普、商业故事短片”时用；只要其中一样也用：画人物、手画得不对、节奏太快太慢、字幕停多久、配乐卡点、配音效、查穿帮。Make a cinematic story short entirely from code (Python, Skia, ffmpeg), including people and hands that hold up. Use when the user asks for a short video, a story short or an explainer without a video model, or for help with hands, people, pacing, subtitles, music or sound effects in one.
+license: MIT
+compatibility: 能跑 Python 3.10 以上、能读写文件就行，Windows、Mac、Linux 都可以，不需要显卡。第一次装库要联网。看不了图的模型也能用。Needs Python 3.10+, file access, and the network once to install packages.
 ---
 
 # 用代码画一部短片
 
 你要交的是一部片子：字幕讲故事，画面像电影，配乐和动作对在拍子上。画面、曲子、音效都用代码做出来。
 
-**先看样子，再动手。** 打开 `examples/two_noons/sheet.jpg`，那是样片每一镜的前、中、后。你画的每一镜都要能放进这张图里不掉队。`examples/two_noons/README.md` 写着哪一镜示范了什么：要画类似的东西，先去读那一个函数，再写你自己的。
+**先看样子，再动手。** 打开 `examples/two_noons/sheet.jpg`，那是样片每一镜的前、中、后。你画的每一镜都要能放进这张图里不掉队。`examples/two_noons/README.md` 写着哪一镜示范了什么：要画类似的东西，先去读那一个函数，再写你自己的；拿不准就把它整个拷过来改。
+
+## 先弄清三件事
+
+各家的工具不一样，动手之前先答一遍：
+
+- **能不能打开图片？** 刚才那张 `sheet.jpg` 打不开、只看得到文件名，就换一条路：凡是要看图的地方，都用 `make.py look 镜头名 秒`，它用字和数说哪里亮、每样东西在哪、手和人在哪。做法在 [picture](references/picture.md) 最后一节，好画面的数长什么样在 `examples/two_noons/look.txt`。
+- **一条命令能跑多久？** 渲一部片子要好几分钟。跑两三分钟就会被掐断的，渲染加上 `--for 90`：到 90 秒先停，画好的都留着，原样再跑一次就接着画。
+- **用户说什么语言？** 就用什么语言回他、写字幕。
+
+“发给用户看”，就是把文件附上；附不了，就把完整的路径给他，请他打开。
 
 ## 开工
 
 ```bash
-python3 <这个技能的目录>/scripts/doctor.py              # 查环境，缺什么会告诉你怎么装
+python3 <这个技能的目录>/scripts/doctor.py              # 查环境。缺库就在后面加 --install，一次装齐
 python3 <这个技能的目录>/scripts/new_film.py 我的片子     # 建片子文件夹。竖屏加 --portrait
 cd 我的片子 && python3 make.py                           # 列出所有命令
 ```
 
-Windows 上没有 `python3` 这个命令，下面的都写成 `py`。
+这个技能的目录，就是你现在读的这个文件所在的文件夹。Windows 上没有 `python3` 这个命令，下面的都写成 `py`。
 
-你要写的是四个文件：`facts.md` 出处、`film.py` 小节表、`shots.py` 镜头、`score.py` 声音。`kit/` 是工具箱，拷给这部片子自己用的，不够用就直接改。
+你要写的是四个文件：`facts.md` 出处、`film.py` 小节表、`shots.py` 镜头、`score.py` 声音。`kit/` 是工具箱，拷给这部片子自己用的，不够用就直接改。里面有什么跑 `make.py kit`，一样东西怎么写跑 `make.py kit Hand`，别猜参数。
 
 ## 一步一步
+
+隔了几天、换了一次对话，先跑 `make.py next`：它看文件夹里有什么，说做到哪了、下一步做什么。用户定下来的事，记进片子里的 `AGENTS.md`，下次不用重新问。
 
 | | 做什么 | 命令 | 读哪页 |
 |---|---|---|---|
@@ -29,7 +43,7 @@ Windows 上没有 `python3` 这个命令，下面的都写成 `py`。
 | 2 | 讲法：用五六句话把故事讲给用户听。**用户点头再往下** | | [story](references/story.md) |
 | 3 | 定曲子的速度，挑一档快慢（`pace`：快、适中、慢，或者自己填数），一句一行排进 `film.py`，改到每一句都来得及读。用户给了曲子，先量它的拍子 | `make.py song 曲子.mp3`、`make.py time` | [timing](references/timing.md) |
 | 4 | 故事小样：还没有画面，先看话和节奏。**发给用户看，问一句快慢合不合适**，这一步改最便宜 | `make.py board`、`make.py pace` | [timing](references/timing.md) |
-| 5 | 定样子：先画三镜，最难的一镜、有人有手的一镜、最安静的一镜。**发三张大图** | `make.py still 名字 秒` | [picture](references/picture.md)、[people-and-hands](references/people-and-hands.md) |
+| 5 | 定样子：先画三镜，最难的一镜、有人有手的一镜、最安静的一镜。**发三张大图** | `make.py still 名字 秒`，看不了图加跑 `make.py look 名字 秒` | [picture](references/picture.md)、[people-and-hands](references/people-and-hands.md) |
 | 6 | 一镜一镜画完。每画完三四镜就拼起来看，再看动的 | `make.py sheet`、`make.py clip 名字` | 同上 |
 | 7 | 曲子和音效 | `make.py sound` | [sound](references/sound.md) |
 | 8 | 粗剪，半尺寸，快。**发给用户看** | `make.py all --half` | |
@@ -48,7 +62,7 @@ Windows 上没有 `python3` 这个命令，下面的都写成 `py`。
 
 ## 你容易犯的
 
-这些是 Claude Opus 5.6 做这类片子时反复出现的，画完一镜对着看一遍：
+这些是拿 Claude 做片子的时候一条条攒下来的。换了别的模型，毛病可能不全一样，画完一镜照样对着看一遍：
 
 1. **从头到尾贴着人。** 讲一个人，也要有他的地方、他做的东西、当时发生的事。三镜里最多一镜是人的近景。
 2. **手从画面边上凭空伸出来。** 先答清楚是谁的手、肩膀在哪。答不上来，这一镜就别画手。
@@ -74,4 +88,4 @@ Windows 上没有 `python3` 这个命令，下面的都写成 `py`。
 
 - 查不到出处的事不写进片子；是示意的地方，在 `facts.md` 里写明是示意。
 - 不画真人的照片级肖像，不学真人的声音，不用没有授权的曲子、图片和片段。要画真实人物，先征得用户同意，画成插画，并且对得上史料。
-- 你听不见声音，也看不见连续的运动。声音靠量，运动靠一格一格看，最后都要请用户从头看一遍。
+- 你多半听不见声音，也看不见连续的运动。声音靠量，运动靠一格一格看，最后都要请用户从头看一遍。

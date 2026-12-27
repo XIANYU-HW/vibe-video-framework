@@ -2,9 +2,9 @@
 
 English · [中文说明](README.zh-CN.md)
 
-An Agent Skill that lets Claude make a story short entirely from code. No video model and no stock footage: the pictures, people, hands, subtitles, music and sound effects are all computed in Python, frame by frame.
+An Agent Skill that lets an AI coding agent make a story short entirely from code. No video model and no stock footage: the pictures, people, hands, subtitles, music and sound effects are all computed in Python, frame by frame.
 
-Made for **Claude Opus 5.6** at high effort. The skill's own files are written in Chinese. Claude reads them either way, so you can ask in English.
+It installs into Claude Code, Codex, Gemini CLI, OpenCode, Cursor, Trae, CodeBuddy, Lingma, Qwen Code and Kimi Code with [one command](#install). The sample film was made with **Claude Opus 5.6**, so read [which model to use](#which-model-to-use) before you switch. The skill's own files are written in Chinese. Agents read them either way, so you can ask in English.
 
 ![Preview of the sample film](docs/preview.gif)
 
@@ -16,9 +16,9 @@ This is the bundled sample, *The Day with Two Noons*: 48 seconds on 18 November 
 
 | | |
 |---|---|
-| [`SKILL.md`](skills/vibe-video-framework/SKILL.md) | Nine steps from topic to delivery, with the command to run and the page to read at each one, plus the nine mistakes Opus 5.6 makes most often on this kind of film |
+| [`SKILL.md`](skills/vibe-video-framework/SKILL.md) | Nine steps from topic to delivery, with the command to run and the page to read at each one, plus nine mistakes an AI tends to make on this kind of film, collected while working with Claude |
 | [`references/`](skills/vibe-video-framework/references/) | Six pages, read only when a step needs them: [story](skills/vibe-video-framework/references/story.md), [timing](skills/vibe-video-framework/references/timing.md), [picture](skills/vibe-video-framework/references/picture.md), [people and hands](skills/vibe-video-framework/references/people-and-hands.md), [sound](skills/vibe-video-framework/references/sound.md), [checking and cover](skills/vibe-video-framework/references/finish.md) |
-| `kit/` | The toolbox, just under 4,000 lines: canvas and light, layered shots, per-frame grading, solid people and hands, subtitles, the bar sheet, music and effects, rendering, and a check before delivery |
+| `kit/` | The toolbox, about 4,500 lines: canvas and light, layered shots, per-frame grading, solid people and hands, subtitles, the bar sheet, music and effects, rendering, and a check before delivery |
 | `examples/two_noons/` | A finished film. Each shot demonstrates one thing |
 | `template/`, `scripts/` | An empty film to start from, and two small scripts: one checks your machine, one creates a new film |
 
@@ -50,16 +50,40 @@ There is no correct speed, so it is an option. In `film.py`, write `pace='fast'`
 
 ## Install
 
+With [Node.js](https://nodejs.org), one command:
+
 ```bash
-git clone https://github.com/XIANYU-HW/vibe-video-framework
-mkdir -p ~/.claude/skills && cp -r vibe-video-framework/skills/* ~/.claude/skills/        # Claude Code, personal
-# or copy into .claude/skills/ inside a project
-python3 ~/.claude/skills/vibe-video-framework/scripts/doctor.py --install
+npx skills add XIANYU-HW/vibe-video-framework -g
 ```
 
-It runs on Windows, macOS and Linux (on Windows, write `py` instead of `python3`), and needs no GPU. You need Python 3.10 or later, and Chinese sans and serif fonts. The last command reports what is missing and installs the packages, ffmpeg included. The fonts that come with your system work, but if the film will earn money, install Source Han Sans and Source Han Serif instead: they are free for commercial use.
+It asks which tools to install for. Pick the ones you use. Then tell your agent "use vibe-video-framework and check my setup first", and it installs the Python packages it needs, ffmpeg included. To update later, run `npx skills update -g`.
 
-Any other tool that supports Agent Skills and can run code works too: put the `skills/vibe-video-framework` folder in its skills directory.
+| Tool | Installed to | Tested? |
+|---|---|---|
+| Claude Code | `~/.claude/skills/` | The sample film was made with it |
+| Codex, Gemini CLI, OpenCode | `~/.agents/skills/` | Installed, and each one lists the skill |
+| Kimi Code, Qwen Code | `~/.agents/skills/` | Their code reads this folder. Not checked signed in |
+| Cursor, GitHub Copilot | `~/.agents/skills/` | Placed where their docs say. Not opened |
+| Trae | `~/.trae/skills/`, or `~/.trae-cn/skills/` for the China edition | Placed where its docs say. Not opened |
+| CodeBuddy | `~/.codebuddy/skills/` | Placed where its docs say. Not opened |
+| Lingma | `~/.lingma/skills/` | Placed where its docs say. Not opened |
+
+- **No Node.js:** download this repository and copy the whole `skills/vibe-video-framework` folder into the folder listed above. To use it in one project only, copy it into `.agents/skills/` in that project (`.claude/skills/` for Claude Code).
+- **Gemini CLI** can also install it by itself: `gemini skills install https://github.com/XIANYU-HW/vibe-video-framework --path skills`
+- **Claude Code** can also install it [as a plugin](#install-as-a-plugin).
+- **Without installing:** download this repository, open the folder with your agent, and say what film you want. [`AGENTS.md`](AGENTS.md) tells it where to go.
+- **If your Python refuses direct installs** (Homebrew on a Mac, recent Ubuntu), the setup script creates a separate environment named `film-env` in your home folder and installs there. Nothing else is touched. Delete the folder when you no longer need it.
+
+It runs on Windows, macOS and Linux, and needs no GPU. You need Python 3.10 or later, and Chinese sans and serif fonts. The fonts that come with your system work, but if the film will earn money, install Source Han Sans and Source Han Serif instead: they are free for commercial use.
+
+## Which model to use
+
+- **It must run code and save files on your computer.** A chat-only web page will not do.
+- **Set the reasoning effort high.** The sample used Claude Opus 5.6 at high effort.
+- **A model that can see images is best.** One that cannot still works: the kit measures each picture and describes it in words and numbers, including what is too dark, what is covered, and whether we see the palm or the back of a hand. It cannot tell whether the picture looks good, so look at every few shots yourself.
+- **How other models draw is still to be tested.** Installing into other tools, working without vision and commands that are cut off after a time limit are all taken care of. So far, only Claude has made a whole film with it.
+
+A full render takes several minutes, and some tools stop a command after two. The agent then finishes it in several runs, so seeing the same command repeated is normal.
 
 ## Use
 
@@ -72,12 +96,16 @@ Once installed, just ask:
 - "Draw a person writing a letter at a desk, and get the hands right."
 - "The hands in this film look off. Find out what is wrong."
 
-Claude tells you the story first, then shows a text-only draft and three full stills, and draws the rest after you approve. Changes at those points cost far less than changes to a finished film.
+If your agent does not think of the skill, name it: `/vibe-video-framework` in Claude Code, `$vibe-video-framework` in Codex, and "use the vibe-video-framework skill" anywhere else.
 
-To see what it can do, render the sample:
+The agent tells you the story first, then shows a text-only draft and three full stills, and draws the rest after you approve. Changes at those points cost far less than changes to a finished film.
+
+Each film folder carries its own instructions and the sample. To continue days later, or to switch to another agent halfway, open that folder and ask it to carry on: `make.py next` works out how far the film has come, and the decisions you made are kept in its `AGENTS.md`.
+
+To see what it can do, ask your agent to render the sample that comes with vibe-video-framework, or run it yourself:
 
 ```bash
-python3 ~/.claude/skills/vibe-video-framework/scripts/new_film.py trial --example
+python3 path/to/vibe-video-framework/scripts/new_film.py trial --example      # on Windows, write py instead of python3
 cd trial && python3 make.py all
 ```
 
@@ -99,7 +127,7 @@ In Claude Code this repository is also a plugin marketplace, so updating takes o
 - The default is landscape 1920×1080 at 30 fps. Portrait works too: create the film with `--portrait`.
 - Subtitle timing is based on Chinese reading speed, and you choose how fast. Two English letters count as one character. For other languages, give your own characters per second.
 - The built-in music is piano, strings and clock sounds. It carries a film but does not replace a good track. Before you use an existing track, make sure you have the rights.
-- Claude cannot hear sound or see continuous motion. The tools measure what can be measured, and the final viewing is yours.
+- Most models cannot hear sound or see continuous motion. The tools measure what can be measured, and the final viewing is yours.
 - There is one sample film so far. How other subjects turn out is still to be tested.
 
 ## Watchability

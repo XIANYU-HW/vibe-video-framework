@@ -1,4 +1,4 @@
-"""建一部新片子：把工具箱和空模板放进一个新文件夹。
+"""建一部新片子：把空模板、工具箱和说明放进一个新文件夹。以后只靠这个文件夹就能接着做，换一个 AI 也行。
 
     python3 new_film.py 我的片子               横屏 1920×1080
     python3 new_film.py 我的片子 --portrait    竖屏 1080×1920
@@ -31,6 +31,11 @@ def main():
     skip = shutil.ignore_patterns('__pycache__', 'out', '*.pyc')
     shutil.copytree(HERE / ('examples/two_noons' if a.example else 'template'), to, dirs_exist_ok=True, ignore=skip)
     shutil.copytree(HERE / 'kit', to / 'kit', ignore=skip)
+    shutil.copy(HERE / 'template' / 'AGENTS.md', to)
+    for part in ('SKILL.md', 'references', 'examples', 'scripts/doctor.py'):     # 说明照原来的位置放，里头的链接都还对得上
+        whole = (HERE / part).is_dir()
+        (to / 'guide' / part).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(HERE / part, to / 'guide' / part, ignore=skip) if whole else shutil.copy(HERE / part, to / 'guide' / part)
     if a.portrait:
         p = to / 'kit' / 'draw.py'
         s = p.read_text(encoding='utf-8')
@@ -44,12 +49,12 @@ def main():
   shots.py   镜头
   score.py   配乐和音效
   kit/       工具箱，是这部片子自己的一份，随便改
+  guide/     说明和样片，照着做的
+  AGENTS.md  给接手的 AI 看的，用户定过的事也记在里面
 
 接下来：
   cd "{to}"
-  {PY} make.py time      看小节表
-  {PY} make.py board     出故事小样
-  {PY} make.py sheet     看每一镜的样子
+  {PY} make.py next      做到哪了、下一步做什么
   {PY} make.py           列出所有命令''')
 
 
