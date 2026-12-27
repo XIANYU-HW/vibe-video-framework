@@ -247,10 +247,12 @@ def font_name(kind):
 
 
 def _font(kind, size, weight):
-    f = skia.Font(_face(kind, weight), size)
+    face = _face(kind, weight)
+    f = skia.Font(face, size)
     f.setEdging(skia.Font.Edging.kAntiAlias)
     f.setSubpixel(True)
     f.setHinting(skia.FontHinting.kNone)
+    f.setEmbolden(weight >= 700 and face.fontStyle().weight() < 600)      # Windows 自带的宋体只有细的一档，做片名太单薄，描粗一点
     return f
 
 
