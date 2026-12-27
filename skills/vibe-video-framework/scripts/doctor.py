@@ -2,6 +2,8 @@
 
     python3 doctor.py            只查
     python3 doctor.py --install  缺的库顺手装上，ffmpeg 也在里头
+
+有的 Python 归系统管，不让直接装库（Mac 上 Homebrew 的、新一点的 Ubuntu 的）。那就在 ~/film-env 单独建一个环境装进去，make.py 会自己去找它。
 """
 import importlib.metadata as meta
 import os
@@ -14,9 +16,16 @@ from pathlib import Path
 for out in (sys.stdout, sys.stderr):                                             # Windows 的窗口默认不是 UTF-8，中文会打不出来
     if hasattr(out, 'reconfigure'):
         out.reconfigure(encoding='utf-8', errors='replace')
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [str(p) for p in Path(__file__).resolve().parents if (p / 'kit' / 'draw.py').exists()][:1]      # 工具箱在技能文件夹里，或者在片子里
 NEED = {'skia-python': '138', 'numpy': '1.24', 'opencv-python-headless': '4.8', 'imageio-ffmpeg': '0.4'}
 PIP = '-m pip install --only-binary :all:'                                       # 只要编译好的，不在这台电脑上从头编译
+ENV = Path.home() / 'film-env'
+OURS = ENV / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python3')         # 和 make.py 里写的是同一个地方
+
+
+def locked():
+    """这个 Python 不让直接装库。"""
+    return sys.prefix == sys.base_prefix and Path(sysconfig.get_path('stdlib'), 'EXTERNALLY-MANAGED').exists()
 
 
 def newer(a, b):
@@ -32,6 +41,8 @@ def version(name):
 
 
 def main():
+    if locked() and OURS.exists():
+        return subprocess.run([str(OURS), __file__, *sys.argv[1:]]).returncode
     bad, py = [], Path(sys.executable).name
 
     def say(ok, text, fix=''):
@@ -49,12 +60,15 @@ def main():
             lack.append(f'{name}>={least}')
         say(bool(have) and newer(have, least), f'{name} {have or ""}', f'{py} {PIP} "{name}>={least}"')
     if lack and '--install' in sys.argv:
-        if sys.prefix == sys.base_prefix and Path(sysconfig.get_path('stdlib'), 'EXTERNALLY-MANAGED').exists():
-            print('这个 Python 归系统管，不让直接装库。先建一个单独的环境，以后都用它：\n'
-                  '  python3 -m venv ~/film-env && source ~/film-env/bin/activate\n然后再跑一次这个脚本。')
-            return 1
+        if locked():
+            print(f'这个 Python 归系统管，不让直接装库。单独建一个环境 {ENV}，装在那里，make.py 会自己用它。\n', flush=True)
+            if subprocess.run([sys.executable, '-m', 'venv', str(ENV)]).returncode:
+                print(f'没建成。Ubuntu 上先跑 sudo apt install python3-venv；{ENV} 要是早就在，先挪开；再来一次')
+                return 1
+            return subprocess.run([str(OURS), __file__, '--install']).returncode
         if subprocess.run([sys.executable, *PIP.split(), *lack]).returncode:
-            print('没装上。国内网络慢就换个源：在上面那句后面加 -i https://pypi.tuna.tsinghua.edu.cn/simple')
+            print('没装上。有的 AI 工具默认不让联网、不让往外面写，请用户点一次允许，再跑一遍。'
+                  f'国内网络慢就换个源：{py} {PIP} {" ".join(lack)} -i https://pypi.tuna.tsinghua.edu.cn/simple')
             return 1
         print('装好了，再查一遍：\n', flush=True)
         return subprocess.run([sys.executable, __file__]).returncode
@@ -72,7 +86,7 @@ def main():
 
 def rest(say, font_name):
     """库都有了，再看字体、ffmpeg、能同时开几个。"""
-    from kit.render import memory, workers
+    from kit.render import EACH, memory, workers
     from kit.tools import ffmpeg
 
     own = []
@@ -88,9 +102,6 @@ def rest(say, font_name):
     n = workers()
     print(f'  {os.cpu_count()} 个核、{memory():.0f} GB 内存，渲染时会同时开 {n} 个进程。'
           f'样片那样的画面，一分钟的片子正式尺寸大约 {max(1, round(1800 * EACH / n / 60))} 分钟，半尺寸快一倍多')
-
-
-EACH = 0.8 if os.name != 'nt' else 1.3                                           # 一格几秒，连压片在内，拿样片量的
 
 
 if __name__ == '__main__':

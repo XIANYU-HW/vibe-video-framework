@@ -4,6 +4,27 @@
 
 Each release records what changed and why. A film in progress uses the copy of `kit/` in its own folder, so updates here do not affect it.
 
+## 0.3.0 · 2026-12-27
+
+**别家的 AI 也能用了**
+
+- **一条命令装上**：`npx skills add XIANYU-HW/vibe-video-framework -g`。Codex、Gemini CLI、OpenCode、Kimi Code、Qwen Code、Cursor、Trae、CodeBuddy、通义灵码都能装，[装到哪、试过没有](README.zh-CN.md#安装)列了一张表。说明里原来只对 Claude 说的话，都改成了谁都能照着做。从头到尾做过一部片子的目前还只有 Claude，别的模型画成什么样，还要靠你试。
+- **看不了图的模型，也能查自己画的。** `make.py look 镜头名 秒` 把一格画面说成字和数：哪里最亮，每样东西在哪、露出来几成，什么在动，看见的是手心还是手背，胳膊从哪边来。东西被挡住了、画到画面外面了、字压在亮处、大块平色，它直接说。手和人的两张对照图也用字写了一遍。
+- **命令跑久了会被掐断的工具，也能把片子渲完。** `make.py all --for 90` 到 90 秒先停，原样再跑一次就接着画。`make.py sheet` 也能接着画，没改过的镜头不重画；`make.py check` 少花三分之一的时间，查出来的东西一样。
+- **随时能问做到哪了。** `make.py next` 看文件夹里有什么，说下一步做什么、跑哪条命令、读哪一页。
+- **片子文件夹自己带着说明和样片。** 里面有 `guide/` 和 `AGENTS.md`（Gemini CLI 只认 `GEMINI.md`，也放了，指到同一份），中途换一个 AI，打开这个文件夹就能接着做；用户定过的事记在里面，不用重新问。
+- **工具箱不用从头读。** `make.py kit` 列出里面有什么，`make.py kit Hand` 说一样东西怎么写。参数写错了，报错只说是哪一行，后面跟着对的写法。
+
+**别的**
+
+- 系统不让直接装库的电脑（Mac 上 Homebrew 的 Python、新一点的 Ubuntu），`doctor.py --install` 会在用户文件夹里单独建一个 `film-env` 装进去，`make.py` 自己会去用它，不用另外敲命令。
+- `make.py` 从哪个文件夹跑都行。
+- `make.py all` 一开头就说大约要几分钟。
+
+做到一半的片子想用新的，把它文件夹里的 `kit/` 和 `make.py` 换成这一版的就行。从 0.2.0 换过来，画好的不用重画。
+
+*In English: installs into Codex, Gemini CLI, OpenCode, Kimi Code, Qwen Code, Cursor, Trae, CodeBuddy and Lingma with one command; `look` describes a frame in words and numbers for models that cannot see images; long renders can be done in several short runs; `next` says how far a film has come and what to do; every film folder carries its own guide, so another agent can take over; `kit` lists the toolbox, and a wrong argument now gets the right signature in the error.*
+
 ## 0.2.0 · 2026-12-27
 
 **新的**

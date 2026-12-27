@@ -1,0 +1,20 @@
+# 这个文件夹是一部用代码画的短片
+
+接着做之前，先跑这一句。它看得出做到哪了，会说下一步做什么、跑哪条命令、读哪一页：
+
+    python3 make.py next
+
+Windows 上 `python3` 写成 `py`。
+
+- 完整的做法在 `guide/SKILL.md`，先读它。里头“开工”那一段不用管，片子已经建好了。
+- 画一镜之前，先在 `guide/examples/two_noons/README.md` 里找一镜最像的，读它的函数，再写自己的。
+- 要写的是四个文件：`facts.md` 出处、`film.py` 小节表、`shots.py` 镜头、`score.py` 声音。`kit/` 是工具箱，不够用可以改；里面有什么跑 `make.py kit`，一样东西怎么写跑 `make.py kit Hand`，别猜参数。`guide/` 只读。`out/` 里的都能重新做出来。
+- 说少装了库，跑 `python3 guide/scripts/doctor.py --install`。
+- 一条命令跑几分钟就会被掐断的话，渲染加上 `--for 90`：到点先停，原样再跑一次就接着画。
+- 打不开图片的话，用 `python3 make.py look 镜头名` 看画面，它用字和数说哪里亮、每样东西在哪、手和人在哪。
+
+## 定过的事
+
+用户定下来一件，就在这里记一行：哪天、定了什么。换一次对话、换一个 AI，都接着它来，别重新问。
+
+- （还没有）

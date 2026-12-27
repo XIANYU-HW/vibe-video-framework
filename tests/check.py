@@ -22,14 +22,20 @@ def text(path):
 
 skills = sorted(p for p in (ROOT / 'skills').iterdir() if p.is_dir())
 for s in skills:
-    head = re.match(r'---\nname: (.+)\ndescription: (.+)\n---\n', (s / 'SKILL.md').read_text(encoding='utf-8'))
+    head = re.match(r'---\nname: (.+)\ndescription: (.+)\n((?:[a-z-]+: .+\n)*)---\n', (s / 'SKILL.md').read_text(encoding='utf-8'))
     if not head:
         fail.append(f'{s.name}：SKILL.md 开头的 name、description 不对')
         continue
+    for line in head[3].splitlines():                                       # 别的几样，照 agentskills.io 的规格
+        key, said = line.split(': ', 1)
+        if key not in ('license', 'compatibility', 'allowed-tools') or (key == 'compatibility' and len(said) > 500):
+            fail.append(f'{s.name}：SKILL.md 开头的 {key} 不认识，或者太长')
     if head[1] != s.name:
         fail.append(f'{s.name}：name 写的是 {head[1]}，和文件夹名不一样')
     if not 30 <= len(head[2]) <= 1024:
         fail.append(f'{s.name}：description 有 {len(head[2])} 个字符')
+    if ': ' in head[2] or ' #' in head[2]:                                  # 没加引号的 YAML 里，有的工具会在这里断开，整个技能就认不出来
+        fail.append(f'{s.name}：description 里有冒号加空格，或者空格加井号')
 
 plugin, market = json.loads(text('.claude-plugin/plugin.json')), json.loads(text('.claude-plugin/marketplace.json'))
 if sorted(market['plugins'][0]['skills']) != [f'./skills/{s.name}' for s in skills]:

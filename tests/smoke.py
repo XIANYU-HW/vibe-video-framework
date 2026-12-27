@@ -3,6 +3,7 @@
     python3 tests/smoke.py          两三分钟，要先装好依赖（scripts/doctor.py 会查）
     python3 tests/smoke.py 目录      产物留在那个目录里，自己看
 """
+import os
 import pathlib
 import re
 import subprocess
@@ -26,8 +27,8 @@ NEW = SKILL / 'scripts' / 'new_film.py'
 fail = []
 
 
-def run(*args, cwd=None, ok=True):
-    r = subprocess.run([sys.executable, *map(str, args)], cwd=cwd, capture_output=True, text=True, encoding='utf-8', errors='replace')
+def run(*args, cwd=None, ok=True, **env):
+    r = subprocess.run([sys.executable, *map(str, args)], cwd=cwd, capture_output=True, text=True, encoding='utf-8', errors='replace', env={**os.environ, **env})
     if ok and r.returncode:
         fail.append(f'{" ".join(map(str, args))} 出错：\n{(r.stderr or r.stdout)[-1500:]}')
     return r
@@ -48,6 +49,8 @@ def new_film(top):
     film = top / '横屏'
     run(NEW, film)
     expect((film / 'kit' / 'draw.py').exists(), '建新片子')
+    expect('facts.md 还空着' in run(film / 'make.py', 'next', cwd=top).stdout, '在别的文件夹里跑也行，说得出下一步做什么')
+    expect('都齐了' in run(film / 'guide' / 'scripts' / 'doctor.py').stdout and (film / 'AGENTS.md').exists() and (film / 'GEMINI.md').exists(), '片子自己带着说明，换一个 AI 也能接着做')
     expect(run(NEW, film, ok=False).returncode != 0, '文件夹里已经有东西，就不往里写')
     run(NEW, top / '样片', '--example')
     expect((top / '样片' / 'props.py').exists() and not (top / '样片' / 'out').exists(), '拷样片')
@@ -65,9 +68,47 @@ def every_command(film):
     expect((film / 'out/board.mp4').exists(), '故事小样')
     wrong = run('make.py', 'still', 'nobody', '1', cwd=film, ok=False)
     expect(wrong.returncode and 'shot_nobody' in wrong.stderr and 'Traceback' not in wrong.stderr, '名字写错，说一句就停')
+    expect('shoulder' in run('make.py', 'kit', 'Hand', cwd=film).stdout, '工具箱里一样东西怎么写')
+
+
+def without_eyes(film):
+    """看不了图的模型靠它看画面：故意画坏一镜，看它说不说得出来。"""
+    code = (film / 'shots.py').read_text(encoding='utf-8')
+    (film / 'shots.py').write_text(code + '''
+
+
+def shot_bad(t, T):
+    st = Stage()
+    st.still('墙', wall)
+    st.live(lambda pen: cup(pen, 960, 500))
+    st.still('挡板', lambda pen: pen.fill(box(700, 300, 520, 300), '#8a7a5a'))
+    st.live(lambda pen: cup(pen, 2600, 500))
+    st.live(lambda pen: Hand(REST, look=(180, 0, 90), at=(700, 700), shoulder=(-900, 200, 0), size=300).draw(pen))
+    return st
+
+
+def shot_wrong(t, T):
+    st = Stage()
+    st.live(lambda pen: glow(pen, 960, 500, 300, colour='#ffffff'))
+    return st
+''', encoding='utf-8')
+    said = run('make.py', 'look', 'bad', '1', cwd=film).stdout
+    expect('让后面画的盖住了' in said and '这一刻没画出东西' in said, '用字看画面：谁被挡住了，谁画到外面去了')
+    expect('右手，看见手心，指尖朝右' in said and '胳膊从左边过来' in said, '用字看画面：手心手背，指尖朝哪，胳膊从哪来')
+    said = run('make.py', 'look', cwd=film).stdout
+    expect(all(f'{n} 第 ' in said for n in ('lamp', 'door')), '用字看画面：每一镜说一两行')
+    wrong = run('make.py', 'still', 'wrong', '1', cwd=film, ok=False).stderr
+    expect('shot_wrong' in wrong and '对的写法：glow(' in wrong and 'Traceback' not in wrong, '参数写错：说是哪一行，对的怎么写')
+    (film / 'shots.py').write_text(code, encoding='utf-8')
 
 
 def whole_film(film):
+    said = ['时间到了']
+    while '时间到了' in said[-1] and len(said) < 13:                               # 一个进程，一次只给几秒，一口气画不完，看它接不接得上
+        code = f"from kit.render import film_all; film_all(True, ['lamp', 'door'], {6 + 2 * len(said)})"
+        said.append(run('-c', code, cwd=film, VV_JOBS='1', PYTHONUTF8='1').stdout)
+    left = [int(m[1]) for s in said if (m := re.search(r'要画 (\d+) 格', s))]
+    expect(len(left) == len(said) - 1 and left == sorted(left, reverse=True) and '时间到了' not in said[-1], f'到点就停，再跑接着画：每次开头还剩 {left} 格')
     run('make.py', 'all', '--half', cwd=film)
     done = film / 'out/film_half.mp4'
     v = about(done) if done.exists() else {}
@@ -90,6 +131,32 @@ def full_size(film):
     got = run('make.py', 'check', cwd=film).stdout
     print(got)
     expect('没有别的要改' in got and '没有一闪而过的坏格' in got, '交片之前的检查')
+
+
+def next_step(top):
+    """照着 next 从头走到尾，看它每一步说得对不对。它只看有哪些文件、哪个新，所以摆几个空文件就能试。"""
+    film, clock, said = top / '下一步', time.time(), []
+    run(NEW, film)
+    (film / 'facts.md').write_text('1883 年 11 月 18 日，铁路统一对表。\n', encoding='utf-8')
+    rows = "[Row(0, 2, 'lamp', '一句话'), Row(2, 4, 'door', '又一句话')]"
+    (film / 'film.py').write_text(f"from kit.film import Film, Row\nFILM = Film('试', bpm=120, rows={rows})\n", encoding='utf-8')
+    (film / 'out' / 'full').mkdir(parents=True)
+    drawn = ('from kit import render as r; film, shots = r.load(); '
+             "[(r.OUT / 'full' / f'{s[0]}_{r.fingerprint(film, shots, s)}_0-{s[2] - s[1]}.mp4').touch() for s in film.shots]")
+    run('-c', drawn, cwd=film)                                                 # 当作两镜都渲好了
+    code = (film / 'shots.py').read_text(encoding='utf-8').replace("['封面', '大字']", "['两个', '中午']")
+    steps = [('out/sheet.jpg', ''), ('score.py', '写好了'), ('out/sound.wav', ''), ('out/film_half.mp4', ''), ('out/film.mp4', ''),
+             ('out/checked.txt', '有 2 处要改'), ('out/checked.txt', '有 0 处要改'), ('shots.py', code), ('out/cover.jpg', ''),
+             ('shots.py', code.replace('W * .30, 40', 'W * .31, 40'))]
+    for name, words in [('', ''), *steps]:
+        clock += 10
+        if name:
+            (film / name).write_text(words, encoding='utf-8')
+            os.utime(film / name, (clock, clock))
+        got = re.search(r'命令：\S+ make\.py (.+)', run('make.py', 'next', cwd=film).stdout)
+        said.append(got[1] if got else '完')
+    want = ['sheet', 'sound', 'sound', 'all --half', 'all', 'check', 'all', 'cover', 'cover', '完', 'all']
+    expect(said == want, f'照着“下一步”走到头，改了封面不用重渲，改了镜头才要：{said}')
 
 
 def pace():
@@ -144,6 +211,9 @@ def pages(top):
     r = run('make.py', 'sheet', cwd=film)
     expect(len(names) >= 4 and bool(size(film / 'out/sheet.jpg')), f'说明页里的示范代码：{"、".join(names)}')
     expect(not re.search('够不着|太远|折了|拐到背后', r.stdout), '示范里的手，胳膊都够得着，手腕没有折过头')
+    drawn = {p: p.stat().st_mtime_ns for p in (film / 'out/thumbs').glob('*.png')}
+    run('make.py', 'sheet', cwd=film)
+    expect(len(drawn) == len(names) and all(p.exists() and p.stat().st_mtime_ns == t for p, t in drawn.items()), '再拼一次总览，没改过的不重画')
 
 
 def main(top):
@@ -151,10 +221,12 @@ def main(top):
     film = new_film(top)
     pace()
     every_command(film)
+    without_eyes(film)
     whole_film(film)
     portrait(top)
     a_song(film)
     pages(top)
+    next_step(top)
     full_size(film)
     print('\n'.join(['', *fail]) if fail else f'全过，用了 {time.time() - t:.0f} 秒。')
     return 1 if fail else 0

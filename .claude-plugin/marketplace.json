@@ -2,13 +2,13 @@
   "name": "vibe-video-framework",
   "owner": { "name": "废纸收藏家 (XIANYU-HW)" },
   "metadata": {
-    "description": "让 Claude 用代码从头画出一部讲故事的短片",
-    "version": "0.2.0"
+    "description": "让 AI 用代码从头画出一部讲故事的短片",
+    "version": "0.3.0"
   },
   "plugins": [
     {
       "name": "vibe-video-framework",
-      "description": "用代码从头画一部讲故事的短片：讲法、小节表、电影感画面、立体算出来的人和手、字幕、配乐音效、渲染和查片。配 Claude Opus 5.6。",
+      "description": "用代码从头画一部讲故事的短片：讲法、小节表、电影感画面、立体算出来的人和手、字幕、配乐音效、渲染和查片。",
       "source": "./",
       "strict": false,
       "skills": ["./skills/vibe-video-framework"]

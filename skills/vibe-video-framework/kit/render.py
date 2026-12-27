@@ -1,9 +1,12 @@
 """把小节表和镜头变成图、变成片子。片子文件夹里的 make.py 只是叫它。
 
+    python3 make.py next                 做到哪一步了，下一步做什么。隔了几天、换了人接着做，先跑它
+    python3 make.py kit Hand             工具箱里的一样东西怎么写。不写名字就列出都有什么
     python3 make.py time                 小节表，看哪一句来不及读
     python3 make.py pace                 整条片子的松紧：最紧、最松的是哪几句。快慢没有对错，只摆出来给你看
     python3 make.py board                故事小样：还没画，先看话和节奏
     python3 make.py still watch 1.2      watch 这一镜第 1.2 秒的一张大图。加 --clean 不带字幕
+    python3 make.py look watch 1.2       打不开图的，用字和数看这一格：哪里亮，每样东西在哪，手和人在哪。不写镜头名就每镜说一两行
     python3 make.py sheet [镜头 …]        每个镜头前、中、后三格，拼成一张
     python3 make.py clip watch           单独渲一个镜头，看样子用的：半尺寸、两格画一格。加 --full 是正式的
     python3 make.py song 曲子.mp3          量一首现成的曲子：多快、第一拍在哪、哪里响哪里静
@@ -12,6 +15,8 @@
     python3 make.py check                交片之前查一遍
     python3 make.py strip 31.4           成片从第 31.4 秒起连着 24 格，拼成一张：东西有没有突然多了少了，动得顺不顺
     python3 make.py cover                封面：shots.py 里写一个 shot_cover，不用排进小节表
+
+渲得久的 all 和 clip 能加 --for 90：画到 90 秒先停，画好的都留着，原样再跑一次就接着画。一条命令跑久了会被掐断的工具用得上。
 """
 import ast
 import functools
@@ -20,9 +25,11 @@ import importlib
 import multiprocessing
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import time
+import traceback
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from concurrent.futures.process import BrokenProcessPool
 
@@ -35,6 +42,8 @@ from .tools import PY, Mistake, ffmpeg
 
 HERE = pathlib.Path.cwd()
 OUT = HERE / 'out'
+START = time.time()
+EACH = 0.8 if os.name != 'nt' else 1.3                                       # 一格几秒，连压片在内，拿样片量的
 FAST = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20']
 BEST = ['-c:v', 'libx264', '-preset', 'fast', '-crf', '16', '-tune', 'grain']               # 量过：slow 只小不到一成，看不出更好，却要多花一倍的工夫
 COLOR = ['-pix_fmt', 'yuv420p', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv']
@@ -59,11 +68,6 @@ class Crew:
 
     def __exit__(self, *_):
         return False
-
-    def map(self, f, xs, chunksize=1):
-        xs = list(xs)
-        got = dict(self._run(functools.partial(_several, f), [xs[i:i + chunksize] for i in range(0, len(xs), chunksize)]))
-        return [y for i in sorted(got) for y in got[i]]
 
     def imap_unordered(self, f, xs):
         for _, y in self._run(f, xs):
@@ -93,10 +97,6 @@ class Crew:
                     _close(pool, wait=not left)
         for i in list(left):
             yield i, f(left.pop(i))
-
-
-def _several(f, xs):
-    return [f(x) for x in xs]
 
 
 def _close(pool, wait):
@@ -143,43 +143,51 @@ def shot_of(shots, name):
     return getattr(shots, 'shot_' + name)
 
 
+def develop(st, i=0, write=None):
+    """布景摆好了，写上字，过后期。i 是镜头里的第几格，管颗粒。返回 (成了的, 还没写字、没过后期的)。"""
+    clean = st.frame()                                                    # 泛光只从这一张算，后写上去的字不发光
+    st.pen.c.restoreToCount(1)
+    for late in (st.late, write):
+        if late:
+            late(st.pen)
+    return post.finish(st.frame(), st.look, i, clean), clean
+
+
 def picture(draw, t, T, name=''):
     """单独画一个镜头的一刻，不写字幕。封面、不在小节表里的试样都走这里。"""
     stage.new_shot(name)
-    st = draw(t, T)
-    clean = st.frame()                                                    # 泛光只从这一张算，后写上去的字不发光
-    st.pen.c.restoreToCount(1)
-    if st.late:
-        st.late(st.pen)
-    return post.finish(st.frame(), st.look, 0, clean)
+    return develop(draw(t, T))[0]
+
+
+def stand(film, shots, f):
+    """整片第 f 格的布景，还没写字、没过后期。返回 (Stage, 镜头里的第几格)。"""
+    name, a, b, _ = next(s for s in film.shots if s[1] <= f < s[2] or s is film.shots[-1])
+    stage.new_shot(name)
+    try:
+        return shot_of(shots, name)((f - a) / film.fps, (b - a) / film.fps), f - a
+    except Mistake as e:
+        raise Mistake(f'镜头 {name}：{e}') from None
 
 
 def frame(film, shots, f, words=True):
-    """整片的第 f 格，画完、过完后期、写好字。"""
-    name, a, b, _ = next(s for s in film.shots if s[1] <= f < s[2] or s is film.shots[-1])
-    stage.new_shot(name)
-    t, T = (f - a) / film.fps, (b - a) / film.fps
-    try:
-        st = shot_of(shots, name)(t, T)
-    except Mistake as e:
-        raise Mistake(f'镜头 {name}：{e}') from None
-    clean = st.frame()
-    st.pen.c.restoreToCount(1)
-    if st.late:
-        st.late(st.pen)
+    """整片的第 f 格，画完、写好字、过完后期。"""
+    st, i = stand(film, shots, f)
     if not words:
-        return post.finish(st.frame(), st.look, f - a, clean)
+        return develop(st, i)[0]
     row, s, S = film.row_at(f)
-    if row.kind == 'line' and row.text:
-        text.subtitle(st.pen, row.text, s, S, row.hot)
-    elif row.kind == 'title':
-        text.title(st.pen, row.text, row.sub, s)
-    elif row.kind == 'quote':
-        text.quote(st.pen, row.text, row.sub, s)
-    if row.tag:
-        first = next(r for r in film.rows if r.shot == row.shot and r.tag == row.tag)
-        text.tag(st.pen, row.tag, f / film.fps - first.start * film.bar)
-    o = post.finish(st.frame(), st.look, f - a, clean)
+
+    def write(pen):
+        if row.kind == 'line' and row.text:
+            text.subtitle(pen, row.text, s, S, row.hot)
+        elif row.kind == 'title':
+            text.title(pen, row.text, row.sub, s)
+        elif row.kind == 'quote':
+            text.quote(pen, row.text, row.sub, s)
+        if row.tag:
+            first = next(r for r in film.rows if r.shot == row.shot and r.tag == row.tag)
+            text.tag(pen, row.tag, f / film.fps - first.start * film.bar)
+
+    o = develop(st, i, write)[0]
     k = 1.0
     if row.fade[0]:
         k *= min(1, s / row.fade[0])
@@ -230,11 +238,16 @@ def _top(file):
     return found
 
 
+def _own(file):
+    """片子文件夹里自己写的代码。工具箱和装的库不算。"""
+    p = pathlib.Path(file).resolve()
+    return p.is_relative_to(HERE.resolve()) and 'kit' not in p.relative_to(HERE.resolve()).parts
+
+
 def _mine(module):
-    """这个模块要是片子文件夹里自己写的，它在哪。工具箱和装的库不算。"""
+    """这个模块要是片子里自己写的，它在哪。"""
     f = getattr(sys.modules.get(module), '__file__', None)
-    p = pathlib.Path(f).resolve() if f else None
-    return str(p) if p and p.is_relative_to(HERE.resolve()) and 'kit' not in p.relative_to(HERE.resolve()).parts else None
+    return str(pathlib.Path(f).resolve()) if f and _own(f) else None
 
 
 def _uses(name, file, seen):
@@ -279,25 +292,33 @@ def encoder(path, fps, size, quality):
 
 
 def _piece(job):
-    path, f0, f1, half = job
+    """画连着的一段，压成一小条。stop 是 (几点以后不再开新的, 几点停)：到点了画到哪算到哪，文件名照实写，下次从那里接着。"""
+    path, f0, f1, half, stop = job
+    if stop and time.time() > stop[0]:
+        return path.name, 0, 0
     cv2.setNumThreads(1)
     sys.path[:0] = [str(HERE)]
     film, shots = load()
     size = (W // 2, H // 2) if half else (W, H)
     tmp = path.with_suffix('.part.mp4')
     enc = encoder(tmp, film.fps, size, FAST if half else BEST)
-    t0 = time.time()
+    t0, n = time.time(), 0
     for f in range(f0, f1):
-        if not half:
+        if not half or n % 2 == 0:                                            # 看样子用的：半尺寸，两格画一格
+            if stop and n and time.time() > stop[1]:
+                break
             o = frame(film, shots, f)
-        elif f == f0 or (f - f0) % 2 == 0:                                    # 看样子用的：半尺寸，两格画一格
-            o = cv2.resize(frame(film, shots, f), size, interpolation=cv2.INTER_AREA)
+            o = cv2.resize(o, size, interpolation=cv2.INTER_AREA) if half else o
         enc.stdin.write(o.tobytes())
+        n += 1
     enc.stdin.close()
     if enc.wait():
         raise RuntimeError(f'ffmpeg 没写成 {path}')
+    head, span = path.stem.rsplit('_', 1)
+    u = int(span.split('-')[0])
+    path = path.with_name(f'{head}_{u}-{u + n}.mp4')
     tmp.replace(path)
-    return path.name, f1 - f0, time.time() - t0
+    return path.name, n, time.time() - t0
 
 
 def _plan(store, name, mark, n, piece):
@@ -306,7 +327,7 @@ def _plan(store, name, mark, n, piece):
     for p in store.glob(f'{name}_{mark}_*-*.mp4'):
         if not p.name.endswith('.part.mp4'):
             a, b = map(int, p.stem.rsplit('_', 1)[1].split('-'))
-            have[a] = (b, p)
+            have[a] = max(have.get(a, (0, p)), (b, p))
     got, at = [], 0
     while at < n:
         if at in have:
@@ -321,7 +342,19 @@ def _plan(store, name, mark, n, piece):
     return got
 
 
-def film_all(half=False, only=None):
+def undrawn(film, shots, half=False, only=None):
+    """还有几格没画。画好以后画法又改了的也算；只改了注释、封面的不算。"""
+    store = OUT / ('half' if half else 'full')
+    return sum(v - u for item in film.shots if not only or item[0] in only
+               for _, u, v, done in _plan(store, item[0], fingerprint(film, shots, item), item[2] - item[1], 1e9) if not done)
+
+
+def _long(seconds):
+    return f'{round(seconds / 60)} 分钟' if seconds > 80 else f'{max(5, round(seconds / 5) * 5)} 秒'
+
+
+def film_all(half=False, only=None, limit=0):
+    """画完、拼好、配上声音。limit 是这一次最多画几秒，到点先停；画完了才返回片子在哪。"""
     film, shots = load()
     if only and not {s[0] for s in film.shots} & set(only):
         sys.exit(f'小节表里没有 {"、".join(only)}。有的是：{_names(film)}')
@@ -330,18 +363,26 @@ def film_all(half=False, only=None):
     store = OUT / ('half' if half else 'full')
     store.mkdir(parents=True, exist_ok=True)
     todo = [(item, fingerprint(film, shots, item)) for item in film.shots if not only or item[0] in only]
-    plan = lambda piece: [(p, item[1] + u, item[1] + v, half, done) for item, mark in todo
+    stop = (START + limit * .8, START + limit) if limit else None
+    plan = lambda piece: [(p, item[1] + u, item[1] + v, half, stop, done) for item, mark in todo
                           for p, u, v, done in _plan(store, item[0], mark, item[2] - item[1], piece)]
-    left = sum(b - a for _, a, b, _, done in plan(1e9) if not done)
+    left = undrawn(film, shots, half, only)
     parts = plan(min(75, max(20, left / workers())))                      # 一段多少格。要画的少，就切碎一点，几个核一起上
     order = [p for p, *_ in parts]
     jobs = sorted({p: (p, *rest) for p, *rest, done in parts if not done}.values(), key=lambda j: j[1] - j[2])
-    print(f'{len(todo)} 镜 {sum(b - a for _, a, b, *_ in parts)} 格，要画 {left} 格' + (f'，分成 {len(jobs)} 段' if jobs else ''), flush=True)
+    guess = lambda: left * EACH * (.5 if half else 1) / workers()
+    print(f'{len(todo)} 镜 {sum(b - a for _, a, b, *_ in parts)} 格，要画 {left} 格' + (f'，分成 {len(jobs)} 段，大约 {_long(guess())}' if jobs else ''), flush=True)
+    if jobs and not limit and guess() > 100:
+        print('  （命令跑久了会被掐断的工具，加上 --for 90：到 90 秒先停，画好的都留着，原样再跑一次就接着画）', flush=True)
     if jobs:
         with Crew(min(len(jobs), workers())) as pool:
             for name, n, s in pool.imap_unordered(_piece, jobs):
                 left -= n
-                print(f'  {name}  {n} 格，每格 {s / n:.2f} 秒，还剩 {left} 格', flush=True)
+                if n:
+                    print(f'  {name}  {n} 格，每格 {s / n:.2f} 秒，还剩 {left} 格', flush=True)
+        if left:
+            print(f'时间到了，先停在这里。还剩 {left} 格，大约 {_long(guess())}。画好的都留着：原样再跑一次，接着画。')
+            return None
     if not only:
         for old in store.glob('*.mp4'):
             if old not in order:
@@ -376,15 +417,21 @@ def save(path, img, quality=92):
     print(path)
 
 
+def when(film, name, sec=None):
+    """这个镜头第几秒是整片的第几格。不写秒就取三分之二的地方。小节表里没有的，返回 None。"""
+    for n, a, b, _ in film.shots:
+        if n == name:
+            return min(a + (int(float(sec) * film.fps) if sec is not None else (b - a) * 2 // 3), b - 1)
+
+
 def still(name, sec=None, words=True):
     film, shots = load()
-    found = [s for s in film.shots if s[0] == name]
-    if not found:                                                         # 小节表里没有的，就单独画一张
+    f = when(film, name, sec)
+    if f is None:                                                         # 小节表里没有的，就单独画一张
         t = float(sec or 0)
         return save(OUT / 'still' / f'{name}.jpg', picture(shot_of(shots, name), t, max(t, 1.0), name), 95)
-    _, a, b, _ = found[0]
-    f = a + (int(float(sec) * film.fps) if sec is not None else (b - a) * 2 // 3)
-    save(OUT / 'still' / f'{name}_{(f - a) / film.fps:.1f}.jpg', frame(film, shots, min(f, b - 1), words))
+    a = next(s[1] for s in film.shots if s[0] == name)
+    save(OUT / 'still' / f'{name}_{(f - a) / film.fps:.1f}.jpg', frame(film, shots, f, words))
 
 
 def cover():
@@ -395,26 +442,40 @@ def cover():
     save(OUT / 'cover_phone.jpg', cv2.resize(img, (small, round(small * H / W)), interpolation=cv2.INTER_AREA))
 
 
-def _thumb(f):
+def _three(job):
+    """一镜的前、中、后三格，横着拼成一条存好。"""
+    path, frames = job
     cv2.setNumThreads(1)
     sys.path[:0] = [str(HERE)]
     film, shots = load()
-    return cv2.resize(frame(film, shots, f), (W // 3, H // 3), interpolation=cv2.INTER_AREA)
+    small = [cv2.resize(frame(film, shots, f), (W // 3, H // 3), interpolation=cv2.INTER_AREA) for f in frames]
+    tmp = path.with_name('半_' + path.name)
+    write(tmp, np.hstack(small))
+    tmp.replace(path)
 
 
 def contact(only=()):
+    """每个镜头三格，拼成一张。没改过的用存着的，只画改过的，所以半路停了也不白画。"""
     film, shots = load()
     if missing(film, shots, only):
         sys.exit('先把上面这几镜补上，再看。')
-    fs = []
+    store, jobs = OUT / 'thumbs', {}
+    store.mkdir(parents=True, exist_ok=True)
     for name, a, b, rows in film.shots:                                   # 淡进来、淡出去的那一截不取，不然是一格黑
         if not only or name in only:
             u, v = round(rows[0].fade[0] * film.fps), round(rows[-1].fade[1] * film.fps)
-            fs += [a + u + int((b - a - u - v) * k) for k in (.12, .5, .94)]
-    if not fs:
+            path = store / f'{name}_{fingerprint(film, shots, (name, a, b, rows))}.png'
+            jobs[path] = [a + u + int((b - a - u - v) * k) for k in (.12, .5, .94)]
+    if not jobs:
         sys.exit(f'小节表里没有 {"、".join(only)}。有的是：{_names(film)}')
     with Crew(workers(6)) as pool:
-        ims = pool.map(_thumb, fs, chunksize=3)
+        for _ in pool.imap_unordered(_three, [(p, fs) for p, fs in jobs.items() if not p.exists()]):
+            pass
+    if not only:
+        for old in store.glob('*.png'):
+            if old not in jobs:
+                old.unlink()
+    ims = [im for p in jobs for im in np.hsplit(cv2.cvtColor(cv2.imdecode(np.fromfile(p, np.uint8), 1), cv2.COLOR_BGR2RGB), 3)]
     cols = 3 if len(ims) <= 12 else 6
     ims += [np.zeros_like(ims[0])] * (-len(ims) % cols)
     save(OUT / 'sheet.jpg', np.vstack([np.hstack(ims[i:i + cols]) for i in range(0, len(ims), cols)]), 88)
@@ -469,6 +530,24 @@ def main():
         _main()
     except Mistake as e:                                                  # 小节表、镜头里写错了：一句话说清楚
         sys.exit(f'写错了一处：{e}')
+    except Exception as e:
+        if os.environ.get('VV_DEBUG'):
+            raise
+        sys.exit(_where(e))
+
+
+def _where(e):
+    """出错了，只说是片子里的哪一行、为什么。一屏的报错，有用的多半就这几句。"""
+    if isinstance(e, SyntaxError) and e.filename:
+        return f'{pathlib.Path(e.filename).name} 第 {e.lineno} 行写得不对（{e.msg}）：{(e.text or "").strip()}'
+    far = e.__cause__
+    said = str(far) if type(far).__name__ == '_RemoteTraceback' else ''.join(traceback.format_exception(type(e), e, e.__traceback__))
+    spots = list({s[:2]: s for s in re.findall(r'File "([^"<]+)", line (\d+), in (.+)\n +(.+)', said)[::-1]}.values())[::-1]
+    mine = [s for s in spots if _own(s[0]) and pathlib.Path(s[0]).name != 'make.py']
+    show = mine[-3:] + [s for s in spots[-1:] if s not in mine]
+    from .manual import right_way
+    return '\n'.join([f'出错了：{type(e).__name__}：{e}'] + [f'  {pathlib.Path(f).name} 第 {n} 行，{who}：{code}' for f, n, who, code in show]
+                     + [f'  {way}' for way in (right_way(e),) if way] + ['  （想看全部的报错，先设环境变量 VV_DEBUG=1）'])
 
 
 def _names(film):
@@ -476,9 +555,17 @@ def _names(film):
 
 
 def _main():
+    from . import steps
     what, *rest = sys.argv[1:] or ['help']
-    if what not in ('help', 'time', 'pace'):
+    if what not in ('help', 'next', 'kit', 'time', 'pace', 'look'):
         ffmpeg()                                                          # 没有的话，一开始就说，别画完了才发现
+    limit = 0
+    if '--for' in rest:
+        i = rest.index('--for')
+        limit = float(rest[i + 1]) if rest[i + 1:] and rest[i + 1].replace('.', '', 1).isdigit() else 0
+        if limit < 20 or what not in ('all', 'clip'):
+            sys.exit(f'--for 用在 all 和 clip 后面，写上最多画几秒，至少 20：{PY} make.py all --for 90')
+        rest[i:i + 2] = []
     given = [r for r in rest if not r.startswith('--')]
     if what in ('still', 'clip') and not given:
         sys.exit(f'后面写上镜头名：{PY} make.py {what} 镜头名' + (' 第几秒' if what == 'still' else '')
@@ -487,20 +574,33 @@ def _main():
         sys.exit(f'后面写上第几秒：{PY} make.py strip 31.4')
     if what == 'song' and not (given and pathlib.Path(given[0]).is_file()):
         sys.exit(f'没有找到这个文件：{given[0]}' if given else f'后面写上曲子在哪：{PY} make.py song 曲子.mp3')
-    if what == 'time':
-        sys.exit(1 if importlib.import_module('film').FILM.table()[0] else 0)
+    done = True
+    if what == 'next':
+        steps.show()
+    elif what == 'kit':
+        from . import manual
+        manual.show(rest)
+    elif what == 'time':
+        done = not importlib.import_module('film').FILM.table()[0]
     elif what == 'pace':
         importlib.import_module('film').FILM.pace()
     elif what == 'board':
         board()
     elif what == 'still':
         still(*given[:2], words='--clean' not in rest)
+    elif what == 'look':
+        from . import look
+        film, shots = load()
+        if given and (len(given) == 1 or given[1].replace('.', '', 1).isdigit()):
+            look.one(film, shots, *given[:2])
+        else:
+            look.every(film, given)
     elif what == 'cover':
         cover()
     elif what == 'sheet':
         contact(given)
     elif what == 'clip':
-        film_all(half='--full' not in rest, only=given)
+        film_all(half='--full' not in rest, only=given, limit=limit)
     elif what == 'song':
         from . import song
         song.study(given[0], OUT)
@@ -510,12 +610,15 @@ def _main():
         wav, src = OUT / 'sound.wav', [HERE / 'score.py', HERE / 'film.py']
         if src[0].exists() and (not wav.exists() or wav.stat().st_mtime < max(p.stat().st_mtime for p in src)):
             mix()
-        film_all(half='--half' in rest)
+        done = film_all(half='--half' in rest, limit=limit)
     elif what == 'check':
         from . import check
-        sys.exit(check.run(*load(), OUT))
+        done = not check.run(*load(), OUT)
     elif what == 'strip':
         from . import check
         check.strip(OUT, float(given[0]))
     else:
         print(__doc__.replace('python3', PY))
+    if done and what in ('time', 'board', 'sheet', 'sound', 'all', 'check', 'cover'):
+        steps.hint()
+    sys.exit(0 if done or what == 'all' else 1)
