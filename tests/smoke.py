@@ -210,7 +210,7 @@ def shot_ball(t, T):
         last = got[1]
     took.release()
     expect(len(step) > 12 and max(step[0:12:2]) < min(step[1:12:2]) / 3, f'一张画停两格：前后两格差多少 {[round(v, 2) for v in step[:8]]}')
-    run(film / 'guide/examples/one_scene.py')
+    run(film / 'guide/examples/one_scene.py', PYTHONIOENCODING='cp1252')                    # 装成不是中文的 Windows
     sheet = cv2.imdecode(np.fromfile(film / 'guide/examples/one_scene.jpg', np.uint8), 1)
     cells = [sheet[y:y + 450, x:x + 800].astype(int) for y in (0, 450) for x in (0, 800, 1600)]
     apart = min(float(abs(a - b).mean()) for i, a in enumerate(cells) for b in cells[:i])

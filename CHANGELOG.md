@@ -4,6 +4,10 @@
 
 Each release records what changed and why. A film in progress uses the copy of `kit/` in its own folder, so updates here do not affect it.
 
+## 0.4.1 · 2026-12-29
+
+- 在不是中文的 Windows 上，直接跑 `examples/` 里的例子，图画好了、印文件名的时候会停下报错。现在自己写的脚本只要用了 `kit`，印中文都不会停。
+
 ## 0.4.0 · 2026-12-29
 
 **教怎么把一镜画复杂**
