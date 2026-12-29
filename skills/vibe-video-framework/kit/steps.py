@@ -44,15 +44,18 @@ def todo():
     if long:
         return f'第 {"、".join(long)} 句一行放不下', '把这几句改短，或者在中间加个逗号', 'time', ['timing']
     lost, names = render.missing(film, shots), dict.fromkeys(s[0] for s in film.shots)
+    own = film.skin.look.done                                # 写了 skin=，用的是自己的画风
+    draw = ['picture', 'people-and-hands'] + ['style'] * own
     if lost and _new(out / 'board.mp4') < _new(here / 'film.py'):
         return '小节表排好了，故事小样还没出' if not (out / 'board.mp4').exists() else '小节表改过，故事小样是旧的', \
             '出一版故事小样，把 out/board.mp4 发给用户，问他话顺不顺、快慢合不合适', 'board', ['timing']
     if len(lost) == len(names):
-        return '故事小样出来了，画面还没画', f'用户看过小样，就先画三镜：最难的、有人有手的、最安静的，出三张大图给他看。镜头有：{"、".join(names)}', \
-            f'still {lost[0]} 1', ['picture', 'people-and-hands']
+        first = ('挑最要紧的那一镜画一张样张，用户点头再画别的' if own else
+                 '先画三镜：最要紧的（只有这个故事里才有的那一刻，画复杂一点）、有人有手的、最安静的，出三张大图给他看')
+        return '故事小样出来了，画面还没画', f'用户看过小样，就照 style.md 那张卡，{first}。镜头有：{"、".join(names)}', f'still {lost[0]} 1', draw
     if lost:
         return f'{len(names)} 个镜头画好了 {len(names) - len(lost)} 个，还差：{"、".join(lost)}', \
-            '接着画下一镜，画完看一张大图；每画完三四镜拼起来看一遍', f'still {lost[0]} 1', ['picture', 'people-and-hands']
+            '接着画下一镜，照 style.md 那张卡，画完看一张大图；每画完三四镜拼起来看一遍', f'still {lost[0]} 1', draw
     drawn = max(_new(p) for p in here.glob('*.py') if p.name not in ('make.py', 'score.py', 'film.py'))
     heard = max(_new(here / 'score.py'), _new(here / 'film.py'))
     done = _new(out / 'film.mp4')

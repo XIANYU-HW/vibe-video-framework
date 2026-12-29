@@ -4,6 +4,26 @@
 
 Each release records what changed and why. A film in progress uses the copy of `kit/` in its own folder, so updates here do not affect it.
 
+## 0.4.0 · 2026-12-29
+
+**教怎么把一镜画复杂**
+
+- 样片里的画面都不算复杂，照着学的模型，画出来就容易每一镜都是一个地方、一个人、一样东西。`references/picture.md` 加了“把一镜画复杂”：从一句话想到一个场面，一共九步，外加五个别的故事照样怎么拆。
+- 新例子 `examples/night_dock.py`：雨夜码头，吊车把最后一只箱子吊上船，五个人各在各的位置，全场一盏灯。画出来的样子在 `night_dock.jpg`。
+- `make.py next` 叫你先画的三镜，头一镜从“最难的”改成“最要紧的，画复杂一点”。
+
+**换成你自己的画风，也照样能用**
+
+- 讲法、配画面、节奏、手和人、声音这些做法，跟画风没关系。原来我们的画风写死在工具箱里，现在拆开了：`Film(…, skin=Skin(…))` 一处写好字的颜色、过不过后期、一秒换几张画，字幕、片名、金句、封面都跟着变。不写就和以前一样。
+- 人和手能画成平涂、描线、剪影，还是立体算出来的，手心手背照样不会错。
+- 新的一页 `references/style.md` 教怎么换，片子文件夹里多一张画风卡 `style.md`，先填卡、画一张样张，点头了再往下。
+- 新例子 `examples/one_scene.py`：同一个场面，画成电影光、剪纸、扁平、线稿、像素。
+- `make.py look`、`check` 认得出用的是自己的画风，不再拿我们的标准挑它，比如“底下死黑”“大块平色”。
+
+做到一半的片子想用新的，把它文件夹里的 `kit/` 换成这一版的就行。画面不会变，但是会整部重渲一遍。
+
+*In English: a new guide section and example show how to turn one line into a complex scene, and your own art style now works with everything else in the kit. `Skin(…)` sets the subtitle colours, grading and frame hold in one place, people and hands can be drawn flat, outlined or as silhouettes, and `examples/one_scene.py` draws the same scene in five styles. Without `skin=`, pictures are the same as before.*
+
 ## 0.3.1 · 2026-12-29
 
 **修一个毛病：讲一个人的片子，做出来从头到尾都是他站着**

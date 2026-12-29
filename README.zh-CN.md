@@ -16,11 +16,19 @@ Claude Code、Codex、Gemini CLI、OpenCode、Cursor、Trae、CodeBuddy、通义
 
 | | |
 |---|---|
-| [`SKILL.md`](skills/vibe-video-framework/SKILL.md) | 从定题到交片一共九步，每一步用哪条命令、读哪一页；还有 AI 做片子容易犯的九个毛病，是在 Claude 上一条条攒下来的 |
-| [`references/`](skills/vibe-video-framework/references/) | 六页做法：[讲法](skills/vibe-video-framework/references/story.md)、[时间](skills/vibe-video-framework/references/timing.md)、[画面](skills/vibe-video-framework/references/picture.md)、[人和手](skills/vibe-video-framework/references/people-and-hands.md)、[声音](skills/vibe-video-framework/references/sound.md)、[查片和封面](skills/vibe-video-framework/references/finish.md)。做到哪步读哪页 |
+| [`SKILL.md`](skills/vibe-video-framework/SKILL.md) | 从定题到交片一共九步，每一步用哪条命令、读哪一页；还有 AI 做片子容易犯的十个毛病，是在 Claude 上一条条攒下来的 |
+| [`references/`](skills/vibe-video-framework/references/) | 七页做法：[讲法](skills/vibe-video-framework/references/story.md)、[时间](skills/vibe-video-framework/references/timing.md)、[画面](skills/vibe-video-framework/references/picture.md)、[人和手](skills/vibe-video-framework/references/people-and-hands.md)、[换成你的画风](skills/vibe-video-framework/references/style.md)、[声音](skills/vibe-video-framework/references/sound.md)、[查片和封面](skills/vibe-video-framework/references/finish.md)。做到哪步读哪页 |
 | `kit/` | 工具箱，四千多行：画布和光、分层的镜头、逐格的后期、立体的人和手、字幕、小节表、配乐和音效、渲染、交片前自查 |
-| `examples/two_noons/` | 一部做完的片子，每一镜示范一样东西 |
+| `examples/` | `two_noons/` 是一部做完的片子，每一镜示范一样东西；[`night_dock.py`](skills/vibe-video-framework/examples/night_dock.py) 是一个复杂的场面；[`one_scene.py`](skills/vibe-video-framework/examples/one_scene.py) 是同一个场面的五种画风 |
 | `template/`、`scripts/` | 空片子的样子；查环境、建新片子的两个小脚本 |
+
+## 换成你自己的画风
+
+不用跟着我们的样子走。一句话怎么讲、配什么画面、眼睛先看哪、东西怎么动、手从哪来，换什么画风都一样；换掉的只是最外面那层。下面是同一句话、同一个场面，先用灰块摆好位置，再画成五种样子：
+
+![同一个场面的五种画风](skills/vibe-video-framework/examples/one_scene.jpg)
+
+对它说“我想要剪纸那种的”“照我这张图的画风来”就行。它会先问你三句，填一张画风卡，画一张样张给你看，你点头了再往下画。字幕的颜色、一秒换几张画，都跟着变。做法在[换成你的画风](skills/vibe-video-framework/references/style.md)那一页。
 
 ## 人和手是怎么画对的
 
@@ -92,6 +100,7 @@ Windows、Mac、Linux 都能跑，不需要显卡。要有 Python 3.10 以上，
 - “做一条一分钟的短片，讲讲键盘为什么是这么排的”
 - “这是我的文稿，做成短片，配乐用这首曲子”
 - “先出一个故事小样，我看看节奏”
+- “画风照我这张图来，剪纸那种的”
 - “这条看着有点赶，帮我看看是哪几句，别整条都放慢”
 - “画一个人坐在桌边写信，手要对”
 - “这条片子里的手看着怪，帮我查查是哪里不对”
@@ -123,7 +132,7 @@ python3 make.py all
 
 ## 适用范围和局限
 
-- 出来的是有电影感的插画，不是写实照片，也不是动画片那种卡通。
+- 默认出来的是有电影感的插画，不是写实照片。想要别的样子，换成你自己的画风；自带的例子是上面那五种，别的画风能画成什么样，还要靠你试。
 - 人能站、坐、走、伸手、拿东西、低头转头。跑、跳、打架、两个人拉扯还不会。脸是通用的，要像某个真人，得对着照片一点点调。
 - 默认横屏 1920×1080、30 帧；竖屏也能做，建片子的时候加 `--portrait`。
 - 一句字幕停多久，按中文的阅读速度算，快慢可以选；英文按两个字母算一个字，别的语言自己填一秒读几个字。

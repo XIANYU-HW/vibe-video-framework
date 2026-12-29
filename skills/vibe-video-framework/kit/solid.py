@@ -401,15 +401,33 @@ class Relief:
         d = np.where(self.on, near - z, 0)
         return np.clip((d - jump * self.scale * self.ss) / (3 * self.scale * self.ss), 0, 1)
 
+    def _inked(self, o, lamp, shrink):
+        """描线：外轮廓、前后两样交界的地方、两种颜色交界的地方。人画得小，里头的线就跟着细，脸上最细，才不会糊成一团黑。"""
+        ring = lambda w: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * w + 1,) * 2)
+        w = max(1, int(round(lamp.inkw * self.ss * .5)))
+        fine, mid = (max(1, min(w, int(round(self.scale * self.ss * k)))) for k in (.55, 1.3))
+        on = self.on.astype(np.uint8)
+        out = on - cv2.erode(on, ring(w), borderType=cv2.BORDER_CONSTANT, borderValue=0)
+        tone = (self.albedo * 255).clip(0, 255).astype(np.uint8)
+        inner = lambda w, step: np.maximum((cv2.morphologyEx(tone, cv2.MORPH_GRADIENT, ring(w)).max(2) > step) * on, self.contour(w / self.ss) > .5)
+        skin = cv2.erode(self.where('skin').astype(np.uint8), ring(w))
+        e = shrink(np.maximum(out, np.where(skin > 0, inner(fine, 60), inner(mid, 26))).astype(np.float32))[..., None]
+        a = o[..., 3:].astype(np.float32) / 255
+        o[..., :3] = (o[..., :3] * (1 - e) + np.array(rgb(lamp.ink), np.float32) * 255 * e * a).clip(0, 255).astype(np.uint8)
+        return o
+
     def lit(self, lamp, ao=.55, line=.55, wrap=.0, mask=None, skin=('skin',)):
         """打好光的一张小图。返回 (RGBA uint8, 左, 上)：贴的时候原点落在你给的那一点上。"""
+        if lamp.cel:
+            ao = line = 0.0
         k = self.form(lamp, wrap) * (1 - ao * (1 - self.hollow()))
         c = self.albedo * (1 - .35 * ao * (1 - self.hollow(9.0)))[..., None] * (1 - line * self.contour())[..., None]
         # 皮肤的暗处往暖里走，不发灰；明暗交界那一带透一点红
         m = self.where(*skin)[..., None]
         edge = np.exp(-((k - .45) / .22) ** 2)[..., None]
         dark = (1 - k)[..., None]
-        c = np.where(m, c * (1 + dark * np.array([.12, -.02, -.10], np.float32) + edge * np.array([.04, -.03, -.04], np.float32)), c)
+        if not lamp.cel:
+            c = np.where(m, c * (1 + dark * np.array([.12, -.02, -.10], np.float32) + edge * np.array([.04, -.03, -.04], np.float32)), c)
         a = self.on.astype(np.float32)
         a_all = a
         if mask is not None:
@@ -422,6 +440,8 @@ class Relief:
         rgba = np.dstack([shrink(c * a_all[..., None]) * 255, cover * 255]).clip(0, 255).astype(np.uint8)
         k = shrink(k * a_all) / np.maximum(cover, .02)
         o = relight(rgba, lamp, max(.5, self.scale), form=k)
+        if lamp.ink:
+            o = self._inked(o, lamp, shrink)
         if mask is not None:
             m = (shrink(a) / np.maximum(cover, .02)).clip(0, 1)[..., None]
             o = (o.astype(np.float32) * m + .5).astype(np.uint8)

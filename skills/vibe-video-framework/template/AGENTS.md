@@ -7,7 +7,8 @@
 Windows 上 `python3` 写成 `py`。
 
 - 完整的做法在 `guide/SKILL.md`，先读它。里头“开工”那一段不用管，片子已经建好了。
-- 画一镜之前，先在 `guide/examples/two_noons/README.md` 里找一镜最像的，读它的函数，再写自己的。
+- 画每一镜都照画风卡 `style.md`。现在填的是我们的；用户有自己的画风，就换成他的，做法在 `guide/references/style.md`。
+- 画一镜之前，先在 `guide/examples/two_noons/README.md` 里找一镜最像的，读它的函数，再写自己的。最要紧的那两三镜画复杂一点，例子是 `guide/examples/night_dock.py`。
 - 要写的是四个文件：`facts.md` 出处、`film.py` 小节表、`shots.py` 镜头、`score.py` 声音。`kit/` 是工具箱，不够用可以改；里面有什么跑 `make.py kit`，一样东西怎么写跑 `make.py kit Hand`，别猜参数。`guide/` 只读。`out/` 里的都能重新做出来。
 - 说少装了库，跑 `python3 guide/scripts/doctor.py --install`。
 - 一条命令跑几分钟就会被掐断的话，渲染加上 `--for 90`：到点先停，原样再跑一次就接着画。

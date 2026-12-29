@@ -24,6 +24,7 @@ class Look:
     cool: float = .003       # 暗的地方往冷里走
     grain: float = .008
     deblue: float = .20      # 大片的蓝往回收，夜景才不会一片宝蓝
+    done: bool = False       # 不过后期，画成什么样就是什么样
 
     def but(self, **k):
         return replace(self, **k)
@@ -33,6 +34,7 @@ LAMP = Look()                                          # 夜里、屋里，一�
 NIGHT = Look(gain=1.05, bloom=.42, contrast=1.09, deblue=.38)     # 夜里的街，灯多
 DAY = Look(gain=1.02, bloom=.30, vignette=.50, deblue=.12)        # 白天
 PAPER = Look(gain=1.02, bloom=.12, vignette=.46, contrast=1.10, lift=.002)    # 白纸、账本占大半个画面
+PLAIN = Look(done=True)                                # 什么都不加：平涂、线稿、剪纸、像素，画成什么样就是什么样
 
 _rs = np.random.RandomState(11)
 
@@ -61,6 +63,8 @@ def _shift(light, c, k):
 
 def finish(img, look=LAMP, n=0, clean=None):
     """img 是带字的一格（RGB, uint8），clean 是同一格不带字的，n 是镜头里第几格，颗粒照它换。"""
+    if look.done:
+        return img
     light = cv2.LUT(img, _SQUARE)
     # 泛光：只有真正亮的地方才漫，近的一圈、中的一圈、远的一大片加起来
     s = cv2.resize(light if clean is None else cv2.LUT(clean, _SQUARE), (W // 4, H // 4), interpolation=cv2.INTER_AREA)

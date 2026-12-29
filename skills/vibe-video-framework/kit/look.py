@@ -13,8 +13,8 @@ import sys
 import cv2
 import numpy as np
 
-from . import render, text
-from .draw import H, W, sheet, text_width, to_array
+from . import render, skin, text
+from .draw import H, W, box, rgb, sheet, text_width, to_array
 from .figure import Person
 from .hand import Hand
 from .stage import Stage, new_shot
@@ -24,6 +24,19 @@ ROUND = ('右', '右上', '上', '左上', '左', '左下', '下', '右下')
 
 
 # ---------- 画的时候在旁边记 ----------
+
+
+def _sheer(st, draw, img):
+    """乘上去、滤上去的一层（纸纹、压暗、光）：垫白的、垫黑的各画一遍，两遍不一样的地方，底下的还看得见，不算挡住。"""
+    two = []
+    for c in ('#ffffff', '#000000'):
+        st.sf, st.pen = sheet(scale=S)
+        st.pen.fill(box(-1, -1, W + 2, H + 2), c)
+        draw()
+        two.append(to_array(st.sf)[..., :3])
+    img, clear = img.copy(), cv2.absdiff(*two).max(2) > 6
+    img[clear, 3] = np.minimum(img[clear, 3], 140)
+    return img
 
 
 @contextlib.contextmanager
@@ -55,6 +68,8 @@ def _noting(layers, figures, cams, again=False):
             try:
                 was[Stage, kind](self, *a, **k)
                 img = to_array(self.sf)
+                if (k.get('mode') or kind == 'over') and (img[..., 3] > 150).mean() > .02:
+                    img = _sheer(self, lambda: was[Stage, kind](self, *a, **k), img)
             finally:
                 (self.sf, self.pen), small[0] = page, False
             layers.append((kind, str(k.get('key', a[0] if a else '')) if kind == 'still' else _name(k.get('draw') or a[0]), img))
@@ -148,24 +163,37 @@ def _person(m, at):
 # ---------- 量 ----------
 
 
+def _own():
+    """这部片子用的是自己的画风：不过我们那一套后期的，就是。"""
+    return skin.NOW.look.done
+
+
+def _first(s):
+    """每个点有多显眼。我们的画风是暗底子，亮的显眼；自己的画风，离画面上最多的那个颜色越远越显眼，颜色不一样比深浅不一样更显眼。s 是 0 到 1 的 RGB。"""
+    if not _own():
+        return s.max(2) ** 2
+    lab = cv2.cvtColor(s, cv2.COLOR_RGB2LAB)
+    return ((lab - np.median(lab.reshape(-1, 3), 0)) ** 2 @ np.float32([1, 2.5, 2.5])) + 1e-6
+
+
 def judge(img):
     """一格画面（RGB）哪里不对劲：亮的东西离字幕远不远、底下是不是死黑、整张够不够亮、有没有一大片蓝、紫、平色。"""
     w, h = W // 10, H // 10
     s = cv2.resize(img, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
     g, n = s.max(2), int(h * .70)                             # n 往上是字幕以上的部分
-    top = g[:n] ** 2
+    top, what = _first(s)[:n], '显眼的' if _own() else '亮的'
     cx, cy = (top.sum(0) @ np.arange(w)) / top.sum() / w, (top.sum(1) @ np.arange(n)) / top.sum() / h
     notes = []
     if not .27 < cx < .73:
-        notes.append(f'亮的东西偏在{"左" if cx < .5 else "右"}边，离字幕远')
+        notes.append(f'{what}东西偏在{"左" if cx < .5 else "右"}边，离字幕远')
     if cy < .23:
-        notes.append('亮的东西太靠上，看完画面再看字要来回跑')
-    if g[int(h * .89):].mean() < .022:
+        notes.append(what + '东西太靠上，看完画面再看字要来回跑')
+    if g[int(h * .89):].mean() < .022 and not _own():         # 这一条、大片的蓝，还有下面的平色，说的是我们的画风
         notes.append('底下死黑，抬一点')
     if g.mean() < .07:
         notes.append('整张太暗，手机上看不清')
     blue = ((s[..., 2] > s[..., 0] * 1.7) & (s[..., 2] > .30)).mean()
-    if blue > .25:
+    if blue > .25 and not _own():
         notes.append(f'大片的蓝占了 {blue:.0%}，收一收')
     return notes, (cx, cy)
 
@@ -266,9 +294,10 @@ class Seen:
         self.notes, self.mid = judge(self.img)
         self.under = self._under(row)
         if self.under and not self.under[1]:
-            self.notes.append('字幕底下太亮或者太碎，字会看不清：压暗一点，或者把东西挪开')
+            self.notes.append('字幕底下的颜色和字太近，或者太碎，字会看不清：淡下去，把东西挪开，或者在 Skin 里给字垫一层（under=）' if _own() else
+                              '字幕底下太亮或者太碎，字会看不清：压暗一点，或者把东西挪开')
         self.flat = flat(self.raw)
-        if self.flat > .12:
+        if self.flat > .12 and not _own():
             self.notes.append(f'有 {self.flat:.0%} 是一整块平色，没有渐变，看着会糙、像卡通。每个面给一头亮一头暗')
         if later and self.layers and not self.moving:
             self.notes.append('除了镜头，没有东西在动。有意让它静着就不用管，不然让一样东西动起来，或者加一点灰尘、烟')
@@ -276,8 +305,10 @@ class Seen:
                        if any(re.search(what + r' \([^)]*\)在画面外', s) for s in self.figures)] + self.lost
 
     def spots(self, n=3):
-        """最亮的几处，和那里画的是哪一层。"""
+        """最亮的几处，和那里画的是哪一层。自己的画风，说最显眼的几处。"""
         g = cv2.resize(cv2.cvtColor(self.img, cv2.COLOR_RGB2GRAY), (W // CELL, H // CELL), interpolation=cv2.INTER_AREA).astype(np.float32)
+        if _own():
+            g = np.sqrt(_first(cv2.resize(self.img, (W // CELL, H // CELL), interpolation=cv2.INTER_AREA).astype(np.float32) / 255)) * 1.5
         out = []
         for _ in range(n):
             y, x = np.unravel_index(int(g.argmax()), g.shape)
@@ -293,7 +324,13 @@ class Seen:
         s, size, _ = max(text.split(row.text), key=lambda p: text_width(p[0], p[1]))
         half = text_width(s, size) / 2
         g = cv2.cvtColor(self.img, cv2.COLOR_RGB2GRAY)[int(text.BASE - size * .9):int(text.BASE + size * .2), int(W / 2 - half):int(W / 2 + half)]
-        g = cv2.resize(g, None, fx=S, fy=S, interpolation=cv2.INTER_AREA).astype(np.float32) / 255 * .6      # 字底下自带一层暗
+        g = cv2.resize(g, None, fx=S, fy=S, interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+        if _own():
+            ink, under = (float(np.dot(rgb(c), (.299, .587, .114))) if c else None for c in (skin.NOW.ink, skin.NOW.under))
+            g = g if under is None else g * .6 + under * .4
+            gap, busy = float(np.percentile(np.abs(g - ink), 20)), float(np.abs(cv2.Laplacian(g, cv2.CV_32F)).mean())
+            return f'字幕压着的地方：平均亮度 {g.mean():.2f}，字的亮度 {ink:.2f}，差 {gap:.2f}', gap > .35 and busy < .06
+        g *= .6                                               # 字底下自带一层暗
         bright, busy = float(np.percentile(g, 95)), float(np.abs(cv2.Laplacian(g, cv2.CV_32F)).mean())
         return f'字幕压着的地方：平均亮度 {g.mean():.2f}，最亮 {bright:.2f}', bright < .52 and busy < .055
 
@@ -324,9 +361,10 @@ def one(film, shots, name, sec=None):
     print(f'{name} 第 {t:.1f} 秒。画面 {W}×{H}，(横, 竖) 从左上角量起')
     print('\n亮暗，一格 60 像素，0 最暗 9 最亮：')
     print(grid(seen.img))
-    print('\n最亮的几处：' + '；'.join(f'({x}, {y}) 亮度 {v:.2f}，是“{who}”' for x, y, v, who in seen.spots()))
-    print(f'亮的重心：({seen.mid[0] * W:.0f}, {seen.mid[1] * H:.0f})。横向 620–1300、竖向 400–740 里最好' if W > H else
-          f'亮的重心：({seen.mid[0] * W:.0f}, {seen.mid[1] * H:.0f})')
+    most, how = ('显眼', '显眼') if _own() else ('亮', '亮度')
+    print(f'\n最{most}的几处：' + '；'.join(f'({x}, {y}) {how} {v:.2f}，是“{who}”' for x, y, v, who in seen.spots()))
+    print(f'{most}的重心：({seen.mid[0] * W:.0f}, {seen.mid[1] * H:.0f})。横向 620–1300、竖向 400–740 里最好' if W > H else
+          f'{most}的重心：({seen.mid[0] * W:.0f}, {seen.mid[1] * H:.0f})')
     print('主要的颜色：' + '，'.join(f'{called(c)} {_hex(c)} {k:.0%}' for k, c in colors(seen.img)))
     if seen.under:
         print(seen.under[0] + ('，好读' if seen.under[1] else ''))
@@ -344,7 +382,7 @@ def _line(name):
     film, shots = render.load()
     seen, t = _seen(film, shots, name)
     x, y, v, who = seen.spots(1)[0]
-    s = (f'{name} 第 {t:.1f} 秒：最亮在 ({x}, {y})，是“{who}”；重心 ({seen.mid[0] * W:.0f}, {seen.mid[1] * H:.0f})；'
+    s = (f'{name} 第 {t:.1f} 秒：{"最显眼的" if _own() else "最亮"}在 ({x}, {y})，是“{who}”；重心 ({seen.mid[0] * W:.0f}, {seen.mid[1] * H:.0f})；'
          + '、'.join(f'{called(c)} {k:.0%}' for k, c in colors(seen.img, 4)) + f'；在动的：{"、".join(seen.moving) or "没有"}')
     return name, '\n'.join([s] + ['    看  ' + n for n in seen.notes])
 

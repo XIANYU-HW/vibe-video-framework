@@ -16,11 +16,19 @@ This is the bundled sample, *The Day with Two Noons*: 48 seconds on 18 November 
 
 | | |
 |---|---|
-| [`SKILL.md`](skills/vibe-video-framework/SKILL.md) | Nine steps from topic to delivery, with the command to run and the page to read at each one, plus nine mistakes an AI tends to make on this kind of film, collected while working with Claude |
-| [`references/`](skills/vibe-video-framework/references/) | Six pages, read only when a step needs them: [story](skills/vibe-video-framework/references/story.md), [timing](skills/vibe-video-framework/references/timing.md), [picture](skills/vibe-video-framework/references/picture.md), [people and hands](skills/vibe-video-framework/references/people-and-hands.md), [sound](skills/vibe-video-framework/references/sound.md), [checking and cover](skills/vibe-video-framework/references/finish.md) |
+| [`SKILL.md`](skills/vibe-video-framework/SKILL.md) | Nine steps from topic to delivery, with the command to run and the page to read at each one, plus ten mistakes an AI tends to make on this kind of film, collected while working with Claude |
+| [`references/`](skills/vibe-video-framework/references/) | Seven pages, read only when a step needs them: [story](skills/vibe-video-framework/references/story.md), [timing](skills/vibe-video-framework/references/timing.md), [picture](skills/vibe-video-framework/references/picture.md), [people and hands](skills/vibe-video-framework/references/people-and-hands.md), [your own style](skills/vibe-video-framework/references/style.md), [sound](skills/vibe-video-framework/references/sound.md), [checking and cover](skills/vibe-video-framework/references/finish.md) |
 | `kit/` | The toolbox, about 4,500 lines: canvas and light, layered shots, per-frame grading, solid people and hands, subtitles, the bar sheet, music and effects, rendering, and a check before delivery |
-| `examples/two_noons/` | A finished film. Each shot demonstrates one thing |
+| `examples/` | `two_noons/` is a finished film where each shot demonstrates one thing. [`night_dock.py`](skills/vibe-video-framework/examples/night_dock.py) is one complex scene. [`one_scene.py`](skills/vibe-video-framework/examples/one_scene.py) draws the same scene in five styles |
 | `template/`, `scripts/` | An empty film to start from, and two small scripts: one checks your machine, one creates a new film |
+
+## Bring your own art style
+
+You do not have to use our look. How a line is told, which picture goes with it, where the eye lands first, how things move and whose hand that is stay the same in any style. Only the outermost layer changes. Here is one line and one scene, blocked out in grey first, then drawn five ways:
+
+![The same scene in five styles](skills/vibe-video-framework/examples/one_scene.jpg)
+
+Say "I want it to look like cut paper" or "match the style of this picture". The agent asks three questions, fills in a style card and draws one sample for you to approve before it goes on. Subtitle colours and the number of drawings per second follow the style. The steps are on the [your own style](skills/vibe-video-framework/references/style.md) page.
 
 ## How the people and hands hold up
 
@@ -92,6 +100,7 @@ Once installed, just ask:
 - "Make a one-minute short about why the keyboard is laid out the way it is."
 - "Here is my script. Turn it into a short, and use this track."
 - "Make the text-only draft first. I want to see the rhythm."
+- "Match the style of this picture. Something like cut paper."
 - "This feels rushed. Find which lines, and don't slow the whole film down."
 - "Draw a person writing a letter at a desk, and get the hands right."
 - "The hands in this film look off. Find out what is wrong."
@@ -123,7 +132,7 @@ In Claude Code this repository is also a plugin marketplace, so updating takes o
 
 ## Scope and limits
 
-- The look is cinematic illustration. It is not photorealistic, and it is not cartoon animation.
+- The default look is cinematic illustration, not photorealism. For anything else, bring your own style. The five above ship as examples, and how other styles turn out is still to be tested.
 - People can stand, sit, walk, reach, hold things and turn or lower their heads. They cannot yet run, jump, fight or wrestle over something. Faces are generic, and a likeness takes patient tuning against photographs.
 - The default is landscape 1920×1080 at 30 fps. Portrait works too: create the film with `--portrait`.
 - Subtitle timing is based on Chinese reading speed, and you choose how fast. Two English letters count as one character. For other languages, give your own characters per second.

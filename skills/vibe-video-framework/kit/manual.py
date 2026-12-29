@@ -11,7 +11,7 @@ import importlib
 import inspect
 import re
 
-GROUPS = {'film': '小节表', 'stage': '布景、镜头怎么走', 'draw': '画笔、形状、颜色、快慢', 'light': '光', 'post': '影调', 'hand': '手', 'figure': '人',
+GROUPS = {'film': '小节表', 'stage': '布景、镜头怎么走', 'draw': '画笔、形状、颜色、快慢', 'light': '光', 'post': '影调', 'skin': '全片的样子：字什么颜色、过不过后期、一张画停几格', 'hand': '手', 'figure': '人',
           'text': '字', 'solid': '自己捏立体的东西', 'sound': '配乐和音效，score.py 里用'}
 MORE = {                                                      # 代码里没写说明的几样
     'Row': '一句一行：从第几小节到第几小节、哪个镜头、哪句字幕、哪几个字变色、右上角的小牌、画面里有什么',
@@ -26,7 +26,7 @@ MORE = {                                                      # 代码里没写�
     'Person.paste': '把 image 存好的图贴上去，(x, y) 是脚底', 'Relief.where': '这几组占了哪些像素', 'finish': '过后期。渲染的时候自己会叫',
     'Hand.back': '先画：手在东西后面的那一半', 'Hand.front': '后画：压在东西前面的手指', 'Hand.draw': '手里没有东西的时候，一次画完',
     'Solid': '一样立体的东西：用 tube、ball 一段段接起来，render 出来', 'Solid.tube': '一根粗细会变的管子', 'Solid.ball': '一个球',
-    'Ball': '圆的：球、苹果、灯泡、门把手', 'Mix': '一条声音：往里放一下一下的声音，在第几秒、多大', 'bass': '低音', 'noise': '噪声，风和水从它做起'}
+    'Ball': '圆的：球、苹果、灯泡、门把手', 'Mix': '一条声音：往里放一下一下的声音，在第几秒、多大', 'bass': '低音', 'wear': '换上一套样子。Film(…, skin=…) 会自己叫', 'noise': '噪声，风和水从它做起'}
 
 
 def _kit():
@@ -95,7 +95,9 @@ def show(words=()):
         ready = next((g for g in GROUPS if w.upper() in _ready(g)), '')
         if hit:
             _full(*hit[0])
-        if ready:
+        if w.upper() == 'PLAIN':
+            print('PLAIN：什么后期都不加，画成什么样就是什么样。自己的画风用它：Film(…, skin=Skin(look=PLAIN, …))')
+        elif ready:
             print(f'{w.upper()}：现成的一套{"手势，Hand、reach、touch 都能用" if ready == "hand" else "影调，Stage(look=…)"}。'
                   + ('要不一样的，用 pose(…) 自己写，或者 grip(…) 照东西算' if ready == 'hand' else f'要改一点：{w.upper()}.but(bloom=.24)'))
         if hit or ready:

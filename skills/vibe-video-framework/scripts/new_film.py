@@ -31,7 +31,7 @@ def main():
     skip = shutil.ignore_patterns('__pycache__', 'out', '*.pyc')
     shutil.copytree(HERE / ('examples/two_noons' if a.example else 'template'), to, dirs_exist_ok=True, ignore=skip)
     shutil.copytree(HERE / 'kit', to / 'kit', ignore=skip)
-    for note in ('AGENTS.md', 'GEMINI.md'):                                      # Gemini CLI 只认后一个，里头就一行，指到前一个
+    for note in ('AGENTS.md', 'GEMINI.md', 'style.md'):                          # Gemini CLI 只认中间那个，里头就一行，指到前一个
         shutil.copy(HERE / 'template' / note, to)
     for part in ('SKILL.md', 'references', 'examples', 'scripts/doctor.py'):     # 说明照原来的位置放，里头的链接都还对得上
         whole = (HERE / part).is_dir()
@@ -48,6 +48,7 @@ def main():
   facts.md   每一句话的出处
   film.py    小节表：第几小节、哪个镜头、哪句字幕
   shots.py   镜头
+  style.md   画风卡，每一镜都照它画。现在填的是我们的，有自己的画风就换掉
   score.py   配乐和音效
   kit/       工具箱，是这部片子自己的一份，随便改
   guide/     说明和样片，照着做的

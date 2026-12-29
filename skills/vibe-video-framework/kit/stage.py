@@ -13,7 +13,7 @@ import cv2
 
 from .draw import H, W, ease, sheet, to_array, to_image
 from .light import relight
-from .post import LAMP
+from . import skin
 
 PAD = 130
 PIVOT = (W / 2, H * .44)
@@ -66,8 +66,8 @@ def sprite(draw, area, lamp=None, scale=1.0, blur=0.0):
 
 
 class Stage:
-    def __init__(self, cam=(0.0, 0.0, 1.0), bg='#05070c', look=LAMP):
-        self.cam, self.look, self.late = cam, look, None
+    def __init__(self, cam=(0.0, 0.0, 1.0), bg='#05070c', look=None):
+        self.cam, self.look, self.late = cam, look or skin.NOW.look, None
         self.sf, self.pen = sheet(bg=bg)
 
     def _enter(self, depth):

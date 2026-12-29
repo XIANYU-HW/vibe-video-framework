@@ -10,6 +10,7 @@
 import re
 from dataclasses import dataclass
 
+from .skin import PLAIN, Skin, wear
 from .text import fits
 from .tools import Mistake
 
@@ -34,8 +35,9 @@ class Row:
 
 
 class Film:
-    def __init__(self, title, bpm, rows, beats=4, fps=30, pace='适中'):
+    def __init__(self, title, bpm, rows, beats=4, fps=30, pace='适中', skin=None):
         self.title, self.bpm, self.fps, self.rows = title, bpm, fps, rows
+        self.skin = wear(skin)                            # 字和后期的样子。用户有自己的画风才写，见 kit/skin.py
         self.bar = 60 / bpm * beats
         for a, b in zip(rows, rows[1:]):
             if abs(a.end - b.start) > 1e-6:

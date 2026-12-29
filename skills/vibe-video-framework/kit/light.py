@@ -69,6 +69,8 @@ class Lamp:
     rim, ra, rw   迎光那道亮边的颜色、亮度、宽度；rfade 亮边往下淡掉多少
     back, ba  背后另一边的冷边，不写就没有
     flat      (上面的暗色, 脚下的暗色, 留多少原色)：写了就只剩剪影和亮边，给路人、配角用
+    cel       明暗只有两块，硬边，没有亮边和渐变：扁平、剪纸、动画片那种
+    ink, inkw 描一圈线的颜色、多粗：线稿、漫画那种。谁挡住谁是照立体算的，线不会画穿
     """
     dx: float = 1.0
     dy: float = -.6
@@ -87,6 +89,9 @@ class Lamp:
     back: str = ''
     ba: float = .45
     flat: tuple = ()
+    cel: bool = False
+    ink: str = ''
+    inkw: float = 3.0
 
 
 def silhouette(dx=1.0, dy=-.6, top='#161d2c', bottom='#07090f', keep=.10, rim='#ffd79a', ra=.95, rw=7.0, **more):
@@ -128,6 +133,8 @@ def relight(rgba, lamp, scale=1.0, form=None):
         k = np.broadcast_to(k * (1 - lamp.soft) + lamp.soft * np.clip(q * .5 + .35, 0, 1), alpha.shape)
     else:
         k = form
+    if lamp.cel:
+        k = np.clip((k - .5) * 12 + .5, 0, 1)
     unit = lambda c: np.array(rgb(c), np.float32) / max(rgb(c))
     k = k[..., None]
     g = color * (unit(lamp.dark) * lamp.amb * (1 - k) + unit(lamp.key) * lamp.hi * k)
@@ -142,7 +149,7 @@ def relight(rgba, lamp, scale=1.0, form=None):
     if lamp.back:
         r = (_edge(alpha, -lamp.dx / m2, lamp.dy / m2, width * .8) * lamp.ba * fade)[..., None]
         g = g * (1 - r) + np.array(rgb(lamp.back), np.float32) * 255 * r
-    if lamp.ra:
+    if lamp.ra and not lamp.cel:
         r = (_edge(alpha, lamp.dx / m2, lamp.dy / m2, width) * lamp.ra * fade)[..., None]
         g = g * (1 - r) + np.array(rgb(lamp.rim), np.float32) * 255 * r
     g = np.minimum(np.clip(g, 0, 255), alpha[..., None] * 255)

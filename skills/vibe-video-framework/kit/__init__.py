@@ -5,7 +5,8 @@ import numpy as np
 
 from .draw import *
 from .light import *
-from .post import DAY, LAMP, NIGHT, PAPER, Look
+from .post import DAY, LAMP, NIGHT, PAPER, PLAIN, Look
+from .skin import Skin
 from .stage import *
 from .solid import *
 from .hand import *

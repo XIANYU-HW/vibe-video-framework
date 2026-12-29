@@ -181,6 +181,42 @@ def pace():
         expect('适中' in str(e), '没有这一档，会说有哪几档')
 
 
+def own_style(top):
+    """用户自己的画风：字的颜色、不过后期、一张画停两格，都照 Skin 里写的；例子里的五种画风都画得出来。"""
+    film = top / '自己的画风'
+    run(NEW, film)
+    expect((film / 'style.md').exists() and '电影光' in (film / 'style.md').read_text(encoding='utf-8'), '片子里带着画风卡，先填好了我们的')
+    (film / 'facts.md').write_text('1883 年。\n', encoding='utf-8')
+    skin = "Skin(ink='#204080', hot='#d04020', under='', shadow=0, look=PLAIN, hold=2, pure=True)"
+    (film / 'film.py').write_text(f"from kit.film import PLAIN, Film, Row, Skin\nFILM = Film('试', bpm=240, skin={skin}, rows=[Row(0, 1, 'ball', '一只球滚过去', '一只球')])\n", encoding='utf-8')
+    (film / 'shots.py').write_text('''from kit import *
+
+
+def shot_ball(t, T):
+    st = Stage(bg='#f0e8d8')
+    st.live(lambda pen: pen.fill(oval(400 + 400 * t, 400, 90, 90), '#6a2f8a'))
+    st.live(lambda pen: Person.paste(pen, keep('人', lambda: Person('coat', '#c8553d').stand(turn=30).image(400, Lamp(cel=True, ink='#24211d', inkw=3))), 1500, 800))
+    return st
+''', encoding='utf-8')
+    run('make.py', 'still', 'ball', '.5', cwd=film)
+    img = cv2.imdecode(np.fromfile(film / 'out/still/ball_0.5.jpg', np.uint8), 1)[..., ::-1].astype(int)
+    share = {c: float((abs(img - [int(c[i:i + 2], 16) for i in (0, 2, 4)]).max(2) < 14).mean()) for c in ('f0e8d8', '6a2f8a', 'c8553d', '204080', 'd04020')}
+    expect(share['f0e8d8'] > .7 and min(share.values()) > .0005, f'写什么颜色就是什么颜色，底子、球、人、字都是：{ {k: round(v, 4) for k, v in share.items()} }')
+    run('make.py', 'clip', 'ball', cwd=film)
+    (top / 'ball.mp4').write_bytes((film / 'out/ball_half.mp4').read_bytes())          # OpenCV 在 Windows 上打不开带中文的路径
+    took, step, last = cv2.VideoCapture(str(top / 'ball.mp4')), [], None
+    while (got := took.read())[0]:
+        step += [float(cv2.absdiff(got[1], last).mean())] if last is not None else []
+        last = got[1]
+    took.release()
+    expect(len(step) > 12 and max(step[0:12:2]) < min(step[1:12:2]) / 3, f'一张画停两格：前后两格差多少 {[round(v, 2) for v in step[:8]]}')
+    run(film / 'guide/examples/one_scene.py')
+    sheet = cv2.imdecode(np.fromfile(film / 'guide/examples/one_scene.jpg', np.uint8), 1)
+    cells = [sheet[y:y + 450, x:x + 800].astype(int) for y in (0, 450) for x in (0, 800, 1600)]
+    apart = min(float(abs(a - b).mean()) for i, a in enumerate(cells) for b in cells[:i])
+    expect(sheet.shape == (900, 2400, 3) and apart > 8, f'同一个场面，五种画风：最像的两格也差 {apart:.0f}')
+
+
 def portrait(top):
     film = top / '竖屏'
     run(NEW, film, '--portrait')
@@ -236,6 +272,7 @@ def main(top):
     without_eyes(film)
     whole_film(film)
     portrait(top)
+    own_style(top)
     a_song(film)
     pages(top)
     next_step(top)

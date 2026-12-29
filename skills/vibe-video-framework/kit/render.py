@@ -164,7 +164,7 @@ def stand(film, shots, f):
     name, a, b, _ = next(s for s in film.shots if s[1] <= f < s[2] or s is film.shots[-1])
     stage.new_shot(name)
     try:
-        return shot_of(shots, name)((f - a) / film.fps, (b - a) / film.fps), f - a
+        return shot_of(shots, name)((f - a) // film.skin.hold * film.skin.hold / film.fps, (b - a) / film.fps), f - a
     except Mistake as e:
         raise Mistake(f'镜头 {name}：{e}') from None
 
@@ -198,7 +198,7 @@ def frame(film, shots, f, words=True):
 
 # ---------- 只重画改过的 ----------
 
-DRAWS = ('draw', 'blit', 'light', 'post', 'stage', 'solid', 'hand', 'figure', 'text')     # 工具箱里管画面的几份。改了它们，全片重画
+DRAWS = ('draw', 'blit', 'light', 'post', 'stage', 'solid', 'hand', 'figure', 'text', 'skin')     # 工具箱里管画面的几份。改了它们，全片重画
 
 
 @functools.lru_cache(None)
@@ -292,7 +292,7 @@ def fingerprint(film, shots, item):
     name, a, b, rows = item
     first = rows[0].start
     when = [(round(r.start - first, 4), round(r.end - first, 4), r.text, r.hot, r.tag, r.kind, r.sub, r.fade) for r in rows]
-    return hashlib.sha1((_kit() + code_of(shots, name) + repr((name, b - a, film.bar, film.fps, when))).encode()).hexdigest()[:12]
+    return hashlib.sha1((_kit() + code_of(shots, name) + repr((name, b - a, film.bar, film.fps, when, film.skin))).encode()).hexdigest()[:12]
 
 
 def encoder(path, fps, size, quality):

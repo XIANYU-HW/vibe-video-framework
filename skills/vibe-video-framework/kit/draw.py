@@ -7,6 +7,7 @@ import contextlib
 import math
 from functools import lru_cache
 
+import cv2
 import numpy as np
 import skia
 
@@ -83,10 +84,21 @@ def _no_purple(c):
     return colorsys.hls_to_rgb(h, l, s)
 
 
+PURE = False                    # 片子自己定了画风，写了 Skin(pure=True)，颜色就一点不改
+
+
+def keep_colors(yes):
+    global PURE
+    if PURE != yes:
+        PURE = yes
+        _hex.cache_clear()
+
+
 @lru_cache(maxsize=4096)
 def _hex(c):
     h = c.lstrip('#')
-    return _no_purple(tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)))
+    v = tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    return v if PURE else _no_purple(v)
 
 
 def rgb(c):
@@ -411,3 +423,15 @@ def to_array(sf):
 
 def to_image(a):
     return skia.Image.fromarray(np.ascontiguousarray(a), skia.kRGBA_8888_ColorType, skia.kPremul_AlphaType)
+
+
+@lru_cache(8)
+def picture(path):
+    """读一张图来贴：pen.image(picture('船.png'), x, y, 宽, 高)。透明底的照样透明。路径从片子的文件夹算起，有中文也行。"""
+    a = cv2.imdecode(np.fromfile(str(path), np.uint8), cv2.IMREAD_UNCHANGED)
+    if a is None:
+        raise ValueError(f'{path} 打不开。用 PNG 或者 JPG')
+    a = (a // 257).astype(np.uint8) if a.dtype == np.uint16 else a
+    a = cv2.cvtColor(a, cv2.COLOR_GRAY2RGBA if a.ndim == 2 else cv2.COLOR_BGR2RGBA if a.shape[2] == 3 else cv2.COLOR_BGRA2RGBA)
+    a[..., :3] = a[..., :3].astype(np.uint16) * a[..., 3:] // 255
+    return to_image(a)
