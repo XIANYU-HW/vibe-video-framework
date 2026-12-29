@@ -7,6 +7,7 @@
 
 相邻两行写同一个镜头名，就是一个镜头里换两句字幕：t 接着走，不重新开始。
 """
+import re
 from dataclasses import dataclass
 
 from .text import fits
@@ -92,6 +93,22 @@ class Film:
         words = sum(_count(r.text) for r in self.rows)
         print(f'每分钟 {words / self.seconds * 60:.0f} 字（快的短视频在 290–390 之间；画面里事情多就该慢）')
         return wrong, late
+
+    def crowded(self, drawn=()):
+        """从头到尾都是人，就提几句：那样画出来，张张是同一个人换个地方站着。只提醒，不拦。drawn 是代码里画了人的那几镜。"""
+        out = []
+        said = [i for i, r in enumerate(self.rows, 1) if r.kind == 'line' and r.text]
+        him = [i for i in said if re.match(r'(.{1,8}[，、\s])?[他她我]', self.rows[i - 1].text)]
+        if len(said) > 5 and len(him) > len(said) * .4:
+            out.append(f'{len(said)} 句里有 {len(him)} 句从“他”说起，照着画就张张是他。改几句，从那样东西、那个数、那个地方、别人说起')
+        near = [any(re.search('[他她]|主角', r.plan) for r in rows) or name in drawn for name, *_, rows in self.shots]
+        near = [yes and not any(re.search('特写|只有.{0,4}手|背影|背对|远处|剪影|小小', r.plan) for r in s[3]) for yes, s in zip(near, self.shots)]
+        if len(near) > 5 and sum(near) > len(near) * .6:
+            out.append(f'{len(near)} 个镜头里有 {sum(near)} 个画的是人。三镜里最多一镜是人的近景，别的换成他的东西、手、数字、那个地方、一个大场面')
+        for some in _runs(list(zip(near, self.shots)), lambda x: x[0]):
+            if len(some) > 3 and len(near) > 5:
+                out.append(f'{some[0][1][0]} 到 {some[-1][1][0]}，连着 {len(some)} 镜都是人，中间换掉一两镜')
+        return out + ['怎么换，看说明 story.md 里的“同一段话，两种配法”。有意一直拍人的，不用管'] * bool(out)
 
     def pace(self):
         """整条片子的松紧。快慢没有对错，这里只摆出来，改不改自己定。"""

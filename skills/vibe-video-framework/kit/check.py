@@ -36,6 +36,7 @@ def run(film, shots, out):
     wrong, late = film.table()
     say(not wrong, '每一句都放得下' if not wrong else '放不下：' + '、'.join(wrong))
     print('  好  每一句都来得及读' if not late else f'  看  照“{film.pace_name}”算，来不及读的：{"、".join(late)}。就想要这么快，把 pace 换一档')
+    render.crowded(film)
     facts(film)
     if not path.exists():
         print('还没有 out/film.mp4，先跑 make.py all')

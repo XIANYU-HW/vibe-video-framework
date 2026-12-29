@@ -159,6 +159,17 @@ def next_step(top):
     expect(said == want, f'照着“下一步”走到头，改了封面不用重渲，改了镜头才要：{said}')
 
 
+def crowded():
+    """从头到尾都是人，会提一句；换着来的不说。"""
+    film = lambda some: Film('试', 120, [Row(i, i + 1, f's{i}', text, plan=plan) for i, (text, plan) in enumerate(some)])
+    him = [('二十三岁，他大学毕业', '他站在校园里')] * 3 + [('他想回家', '他站在窗前')] * 3
+    mixed = [('他想回家', '他坐在窗前写信'), ('一条消息上了头版', '报纸落在桌上'), ('船开了', '一条大船'), ('他回头看', '他的背影'), ('十二年过去', '日历翻过去'), ('信到了', '桌上一封信')]
+    expect(len(film(him).crowded()) == 4, '张张都是他，会说；说清楚哪几镜、怎么换')
+    expect(film(mixed).crowded() == [] and film([(t, '') for t, _ in mixed]).crowded({f's{i}' for i in range(5)}), '换着来的不说；还没写 plan 的，看代码里画没画人')
+    sample = run(SKILL / 'examples/two_noons/make.py', 'time').stdout
+    expect('画的是人' not in sample and '从“他”说起' not in sample, '样片不会误报')
+
+
 def pace():
     rows = [Row(0, 1, 'a', '十二个字的一句话要读多久呢')]
     late = {p: bool(Film('试', 120, rows, pace=p).need(rows[0])[1] > 2) for p in ('快', '适中', '慢', 'fast', 'slow', (20, .1))}
@@ -220,6 +231,7 @@ def main(top):
     t = time.time()
     film = new_film(top)
     pace()
+    crowded()
     every_command(film)
     without_eyes(film)
     whole_film(film)

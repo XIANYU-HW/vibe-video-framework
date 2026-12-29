@@ -4,6 +4,17 @@
 
 Each release records what changed and why. A film in progress uses the copy of `kit/` in its own folder, so updates here do not affect it.
 
+## 0.3.1 · 2026-12-29
+
+**修一个毛病：讲一个人的片子，做出来从头到尾都是他站着**
+
+- 以前只在说明里写了一句“别全程贴着人”，工具从来不数，有的模型读过就忘。现在 `make.py time`、`sheet`、`check` 会数：多少句从“他”说起、多少个镜头画的是人、有没有连着四镜都是人，太多就提一句。只是提醒，不拦；就想一直拍人的，不用管。
+- `references/story.md` 加了一张对照表“同一段话，两种配法”：六句话，照着句子画会成什么样，换成什么更好。
+
+做到一半的片子想用新的，把它文件夹里的 `kit/` 换成这一版的就行，画好的不用重画。
+
+*In English: `time`, `sheet` and `check` now point out a film that shows the same person standing in every shot, and the story guide shows six lines each staged two ways. It is a reminder, never a block.*
+
 ## 0.3.0 · 2026-12-27
 
 **别家的 AI 也能用了**

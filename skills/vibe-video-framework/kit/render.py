@@ -277,6 +277,16 @@ def code_of(shots, name):
     return _uses('shot_' + name, file, set()) or _uses('*', file, set())
 
 
+def crowded(film):
+    """从头到尾都是人，就提一句。还没画的看 plan=，画了的看代码。"""
+    try:
+        drawn = {n for n, *_ in film.shots if 'Person(' in _uses('shot_' + n, str((HERE / 'shots.py').resolve()), set())}
+    except (OSError, SyntaxError):
+        drawn = set()
+    for s in film.crowded(drawn):
+        print('  看  ' + s)
+
+
 def fingerprint(film, shots, item):
     """这一镜的指纹：画法、字幕、长短，哪一样改了都会变。它前面的镜头加了减了，不影响它。"""
     name, a, b, rows = item
@@ -581,7 +591,9 @@ def _main():
         from . import manual
         manual.show(rest)
     elif what == 'time':
-        done = not importlib.import_module('film').FILM.table()[0]
+        film = importlib.import_module('film').FILM
+        done = not film.table()[0]
+        crowded(film)
     elif what == 'pace':
         importlib.import_module('film').FILM.pace()
     elif what == 'board':
@@ -599,6 +611,7 @@ def _main():
         cover()
     elif what == 'sheet':
         contact(given)
+        crowded(importlib.import_module('film').FILM)
     elif what == 'clip':
         film_all(half='--full' not in rest, only=given, limit=limit)
     elif what == 'song':
