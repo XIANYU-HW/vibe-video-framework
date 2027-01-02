@@ -4,6 +4,40 @@
 
 Each release records what changed and why. A film in progress uses the copy of `kit/` in its own folder, so updates here do not affect it.
 
+## 0.5.0 · 2027-01-02
+
+**说一句话，直接做到成片**
+
+- 有人反映：装上以后什么都不交代，直接让 AI 做，出来的片子很平。照着试了一遍，是真的：一样东西摆在黑底上，几乎不动。例子太简单，它就照着简单的做；中间一步一步停下来等人点头，没人管的时候就草草收场；也没有东西告诉它哪一镜不够好。
+- 现在一句话做到成片，中间不停。想一步一步看，跟它说一声。
+
+**搭景件 `kit/scene.py`**
+
+- 有纵深的街和屋子、一座城、一群人、台下的后脑勺、排到天边的一大片、满天飞的纸和雪、屏幕、灯牌、滚动的数、走势线。几行搭出一个大场面，镜头能往里走、往上升。群众能挑年代：一百年前、今天、十七世纪、乡下。
+- 新的一页 `references/ideas.md`：二十种把一句话变成画面的办法。
+- 新样片 `examples/keyboard/`：《没人选过的键盘》，56 秒，十七镜全是这么搭的。
+
+**自己挑**
+
+- `make.py sheet` 拼总览的时候，一镜一镜量动了多少、空不空、和别的像不像，点名最弱的几镜，没过关就先重画。单看结果跑 `make.py level`。
+- 半尺寸的粗剪也能直接 `make.py check`。
+
+**人**
+
+- 头小了一圈，脖子、肩膀、手的比例照真人来，不再是大头小手；胳膊从胸口穿过去、够不着，会直接说是哪一镜。群众举手是张开的手，不再是一个小肉球。
+
+**曲子**
+
+- `kit/tune.py`：没有曲子的时候，照小节表给这部片子编一支，四种情绪，高潮对准最要紧的那一镜。
+
+**修毛病**
+
+- 颜色写成 `#rrggbbaa`，后两位的透明度以前会被悄悄丢掉，现在认了。
+
+旧片子换上新的 `kit/`，里头的人会变样（头小了，手大了），别的不变。
+
+*In English: one sentence now goes straight through to a finished film. New set pieces in `kit/scene.py` (rooms and streets with depth, cities, crowds in four periods, audiences, fields, flying paper, screens and signs) build a big scene in a few lines, a new page lists twenty ways to turn a line into a picture, and a new sample film shows them at work. `make.py sheet` now measures every shot and sends the weakest back to be redrawn. People have real proportions, raised hands are open hands, and `kit/tune.py` composes a track whose climax lands on the shot you choose. People in older films will look different if you swap in the new `kit/`.*
+
 ## 0.4.1 · 2026-12-29
 
 - 在不是中文的 Windows 上，直接跑 `examples/` 里的例子，图画好了、印文件名的时候会停下报错。现在自己写的脚本只要用了 `kit`，印中文都不会停。

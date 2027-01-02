@@ -17,7 +17,7 @@ from . import skin
 
 PAD = 130
 PIVOT = (W / 2, H * .44)
-_cache, _shot = {}, [None]
+_cache, _shot, _told = {}, [None], set()
 
 
 def push(t, T, amount=.04, x=0.0, y=0.0):
@@ -42,6 +42,14 @@ def new_shot(name):
     if _shot[0] != name:
         _cache.clear()
         _shot[0] = name
+
+
+def notice(words):
+    """画的时候发现不对，说一句，带上是哪个镜头。同一句话只说一遍。"""
+    words = f'  {"镜头 " + _shot[0] + "：" if _shot[0] else ""}{words}'
+    if words not in _told:
+        _told.add(words)
+        print(words)
 
 
 def keep(key, make):

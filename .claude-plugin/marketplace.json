@@ -3,7 +3,7 @@
   "owner": { "name": "废纸收藏家 (XIANYU-HW)" },
   "metadata": {
     "description": "让 AI 用代码从头画出一部讲故事的短片",
-    "version": "0.4.1"
+    "version": "0.5.0"
   },
   "plugins": [
     {

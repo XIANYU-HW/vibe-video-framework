@@ -1,24 +1,16 @@
-"""这部片子的声音：先写和弦，再写旋律，最后一样一样配音效。有现成的曲子就看 references/sound.md 开头那一段。"""
+"""这部片子的声音。曲子让 tune 自己编：悬、暖、燃、静 挑一种，peak 写最要紧的那一镜从第几小节开始。用户给了曲子，看 guide/references/sound.md 开头那一段。"""
 from kit.sound import *
-
-CHORD = {'Am': ('A2', 'E3', 'A3', 'C4'), 'F': ('F2', 'C3', 'F3', 'A3'), 'C': ('C3', 'G3', 'C4', 'E4'), 'G': ('G2', 'D3', 'G3', 'B3')}
-HARMONY = [(0, 'Am'), (1, 'F'), (2, 'C'), (3, 'G'), (4, 'Am')]                             # 第几小节，什么和弦
-MELODY = [(.5, 'E5'), (1.5, 'C5'), (2.5, 'G5'), (3, 'D5'), (4, 'C5')]
+from kit.tune import drum, tune
 
 
 def score(film):
-    m, beat = Mix(film.seconds), film.bar / 4
-    for bar, name in HARMONY:
-        for i, k in enumerate((0, 1, 2, 3, 2, 3, 1, 2)):                                   # 左手：和弦拆开弹
-            m.play(piano(CHORD[name][k], 1.8, .4), film.at(bar) + i * beat / 2, -9, pan=-.15)
-        for i, note in enumerate(CHORD[name]):
-            m.play(strings(note, film.bar, .4, .3), film.at(bar), -14, pan=-.4 + .25 * i)
-    for bar, note in MELODY:
-        m.play(piano(note, 2.6, .6), film.at(bar), -4, pan=.1)
-    m.level([(0, -6), (1, 0), (film.seconds - 1.2, 0), (film.seconds, -40)])
+    m, at = tune(film, '悬', peak=3), film.at                                              # 占位的曲子：换 mood、peak；不喜欢旋律就换 seed=
 
-    # 音效：谁动谁响，对准动的那一格
-    m.hit('杯子放下', ring([1900, 3100, 4700], [40, 60, 90], .3), film.at(0) + .1, -12, .05)
-    m.hit('门推开', boom(60, .9, 2), film.at(3), -7)
-    m.hit('夜里的风', band(noise(3.2, 4), 200, 1100) * np.hanning(int(3.2 * SR)), film.at(3), -13)
+    # 音效：谁动谁响，对准动的那一格。at(第几小节) 是第几秒
+    for i in range(6):
+        m.hit('街上的脚步', boom(90, .3, i), at(0) + .2 + i * .46, -17)
+    m.hit('人群', band(noise(3.0, 2), 250, 1400) * np.hanning(int(3.0 * SR)), at(1.5), -15)
+    for i in range(12):
+        m.hit('一盏盏亮起来', ring([1500 + 110 * i, 3100], [50, 80], .15), at(3) + .06 + i * .1, -16, -.6 + .1 * i)
+    m.hit('夜里的风', band(noise(2.0, 4), 200, 1100) * np.hanning(int(2.0 * SR)), at(4), -13)
     return m

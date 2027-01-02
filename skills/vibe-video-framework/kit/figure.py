@@ -4,7 +4,7 @@
     p.stand(turn=35).reach('right', (-20, 10, 70), grip(Plate()), 'front')     # 把手里的东西举到胸前
     p.draw(pen, x=960, y=760, height=520, lamp=灯)                             # (x, y) 是脚底
 
-单位：一个头高 100，站直了约 690，就是 6.9 个头。turn 是身子转向：0 面朝我们，90 朝画面右边，180 背对我们，-90 朝左。
+单位：站直了约 690，头高 92，就是七个半头；肩宽将近两个头，手有大半个头长。这几样定死在这里，别为了看清脸把头放大。turn 是身子转向：0 面朝我们，90 朝画面右边，180 背对我们，-90 朝左。
 让手到某个地方，有两种说法：
   reach  从他胸口量 (x, y, z)：x 正数往他的左手边，y 往上，z 往他面前。摆姿势用。
   touch  从画面上量：指尖（或手里的东西）正好落在离脚底右几、上几像素。按键、搭桌沿、扶栏杆用，手和东西之间不会有缝。
@@ -18,10 +18,12 @@ from .draw import blob, dim, mix, oval, poly, to_image
 from .hand import FLAT, HANG, REST, SKIN, add_hand, paint_nails, two_bones
 from .light import Lamp
 from .solid import Solid, turn_x, turn_y, turn_z, unit
+from .stage import notice
 
 HIP, KNEE, ANKLE = 345.0, 176.0, 14.0
 UPPER, FORE, THIGH, SHIN = 122.0, 106.0, 167.0, 161.0
-HAND = 78.0 / 190.0
+HAND = 72.0 / 190.0
+HEAD = .92                                                    # 头照原来捏的缩到几成。头一大，人就像娃娃
 
 
 # 衣服上的褶：在身子的哪一面（度）、从多高到多高、多宽、多深。大而软，顺着往下垂
@@ -33,10 +35,11 @@ CREASES = [(-62, 505, 430, 9, .30), (58, 498, 420, 9, .28), (-40, 400, 330, 10, 
 def walked(u, height, stride=74.0):
     """走了 u 圈，人往前挪了多少像素。镜头跟着人走的时候，就让身后的布景往后挪这么多。"""
     return u * 2 * stride / .6 * height / 690
+SIDE = dict(right='右手 right ', left='左手 left ')
 
 
 class Person:
-    """衣服：coat 大衣（到膝盖）、jacket 短外套、vest 马甲、dress 长裙。hat：bowler、cap、top、visor、none。
+    """衣服：coat 大衣（到膝盖）、jacket 短外套、vest 马甲、dress 长裙。hat：bowler、fedora、wide（宽檐，草帽也用它）、cone（斗笠）、cap、top、visor、none。ruff 是翻在外头的大白领子（十七世纪的欧洲人），写颜色。
 
     head 是这个人自己的骨头：width 脸宽、jaw 下巴方不方、chin 下巴长、nose 鼻子、brow 眉骨和眉毛粗细、eyes 眼睛大小、
     lips 嘴唇的颜色（不给就不画口红）、hair 发型（short、bald、bun、bob、long）、beard 胡子（mustache、full）。
@@ -44,8 +47,8 @@ class Person:
     """
 
     def __init__(self, outfit='coat', cloth='#39404f', pants='#23262e', shirt='#e9e2d4', tie='#7a2f28', shoes='#17130f',
-                 skin='warm', hair='#2a211b', hat='none', hat_color='#23262e', head=None, girth=1.08, height=1.0):
-        self.o = dict(outfit=outfit, cloth=cloth, pants=pants, shirt=shirt, tie=tie, shoes=shoes, hair=hair, hat=hat, hat_color=hat_color)
+                 skin='warm', hair='#2a211b', hat='none', hat_color='#23262e', head=None, girth=1.08, height=1.0, ruff=None):
+        self.o = dict(outfit=outfit, cloth=cloth, pants=pants, shirt=shirt, tie=tie, shoes=shoes, hair=hair, hat=hat, hat_color=hat_color, ruff=ruff)
         self.skin = SKIN.get(skin, skin)
         self.head = dict(width=1.0, jaw=1.0, chin=1.0, nose=1.0, brow=1.0, eyes=1.0, lips=None, hair='short', beard='none')
         self.head.update(head or {})
@@ -57,10 +60,10 @@ class Person:
     def stand(self, turn=30, lean=0.0, look=(0, 0, 0)):
         """turn 身子朝哪；lean 往前倾几度；look 头比身子多转、低头、歪头几度。"""
         self.turn, self.lean, self.look, self.drop = turn, lean, look, 0.0
-        self.feet = {'right': (-13, 0, 3, 8), 'left': (13, 0, -3, -8)}        # x, 离地, z, 脚尖往外
+        self.feet = {'right': (-18, 0, 5, 12), 'left': (17, 0, -5, -10)}        # x, 离地, z, 脚尖往外
         self.pitch = {'right': 0.0, 'left': 0.0}
         self.aside = max(1, self.girth / 1.08)                # 胖的人手垂得离身子远一点，不然陷进衣服里
-        self.arms = {side: ((sgn * 62 * self.aside, -181, 14), HANG, None) for side, sgn in (('right', -1), ('left', 1))}
+        self.arms = {side: ((sgn * 72 * self.aside, -176, 20), HANG, None) for side, sgn in (('right', -1), ('left', 1))}
         self.wish = {}
         self.knee_out = 0.0
         return self
@@ -85,7 +88,7 @@ class Person:
         for side, sgn in (('right', -1), ('left', 1)):
             swing = -math.cos(2 * math.pi * (u + (0 if side == 'right' else .5)))        # 胳膊和同一边的腿反着摆
             if self.arms[side][2] is None:
-                self.arms[side] = ((sgn * 60 * self.aside, -184 + 26 * max(0, swing), 10 + 54 * swing), HANG, None)
+                self.arms[side] = ((sgn * 68 * self.aside, -180 + 26 * max(0, swing), 10 + 56 * swing), HANG, None)
         return self
 
     def sit(self, turn=60, seat=205.0, lean=2.0, look=(0, 0, 0)):
@@ -136,10 +139,13 @@ class Person:
             now = view @ (h['grip'] if h['thing'] else h['info']['joints']['middle'][3])
             off = math.hypot(right - now[0] * k, above - now[1] * k)
             if off > 9:
-                print(f'  {side} 手够不着，还差 {off:.0f} 像素：把人挪近，或者身子往前倾一点。')
+                notice(f'{SIDE[side]}够不着，还差 {off:.0f} 像素：把人挪近，或者身子往前倾一点。')
         for side, h in self.hands.items():
             if (spine.T @ (h['elbow'] - self.chest))[2] < -92:
-                print(f'  {side} 胳膊肘拐到背后去了：手离身子太近，往前放一点。')
+                notice(f'{SIDE[side]}的胳膊肘拐到背后去了：手离身子太近，往前放一点。')
+            sgn = -1 if side == 'right' else 1
+            if h['info'] and sgn * (spine.T @ (h['wrist'] - self.chest))[0] < -64:
+                notice(f'{SIDE[side]}伸到身子另一边去了，胳膊要从胸口穿过去：换另一只手，或者让人转过去一点。')
 
     # ---------- 搭起来 ----------
 
@@ -157,7 +163,7 @@ class Person:
             fx, fy, fz, toe = self.feet[side]
             basis = turn_y(toe) @ turn_x(self.pitch[side])
             heel = np.array([fx, fy + ANKLE, fz], float)
-            root = hip + np.array([sgn * 12 * g, -4, 0])
+            root = hip + np.array([sgn * 14 * g, -4, 0])
             knee = two_bones(root, heel, THIGH, SHIN, (sgn * (.06 + self.knee_out), .12, 1))
             legs.append((root, knee, heel))
             s.tube('pants', [(*root, 24 * g), (*(root * .5 + knee * .5), 20.5 * g), (*knee, 16.5 * g), (*(knee * .45 + heel * .55), 15 * g),
@@ -167,15 +173,15 @@ class Person:
                              (*put(0, 4.5, 34), 7, 4, 6)], 3, True, basis)
             s.tube('shoes', [(*put(0, 2.2, -9), 8.5, 2.2, 7), (*put(0, 2.2, 32), 9.2, 2.0, 8)], 0, False, basis)
         # 身子：肩、胸、腰、胯
-        torso = [(548, 20, 14, -4), (539, 42, 20, -4), (522, 54, 27, -2), (488, 54, 31, 0), (450, 48, 29, 0), (412, 43, 26.5, 1),
-                 (375, 46, 28, 0), (345, 49, 29.5, 0)]
+        torso = [(550, 21, 15, -4), (541, 42, 20, -4), (525, 58, 27, -2), (490, 58, 31.5, 0), (450, 51, 29, 0), (412, 44, 26, 1),
+                 (375, 46, 27.5, 0), (345, 49, 29, 0)]
         seated = self.drop > 60
         if long and seated or o['outfit'] == 'jacket':
             torso += [(312, 51, 31.5, 0), (290, 52, 32, 0)]
         if o['outfit'] == 'dress':
             torso = [(548, 17, 13, -4), (539, 35, 18, -4), (522, 47, 25, -2), (488, 46, 30, 1), (450, 39, 25, 0), (416, 33, 22, 1),
                      (392, 38, 26, 0), (362, 47, 32, -1), (345, 52, 35, -1)]
-        wide = 43 if o['outfit'] == 'dress' else 49
+        wide = 44 if o['outfit'] == 'dress' else 56
         if long and seated:                                                      # 坐着：衣摆搭在大腿上，裙子再从膝盖垂下去
             skirt = o['outfit'] == 'dress'
             torso = torso[:-1] + [(306, 51, 33, 1)]
@@ -212,10 +218,10 @@ class Person:
         slump = 23 * max(0, g - 1.15)                                            # 胖的人胳膊粗，肩头往下落一点，不然比脖子根还高
         for side, sgn in (('right', -1), ('left', 1)):
             target, hand, face = self.arms[side]
-            sh = up(sgn * wide * g, 519 - slump, -3)
+            sh = up(sgn * wide * g, 512 - slump, -3)                                # 肩关节在肩线底下一个袖子半径，肩头才是圆着下来，不是一块垫肩
             vest = o['outfit'] == 'vest'
             # 肩膀是斜的：从脖子根缓缓下来。马甲只盖到肩头，袖子从底下接出来
-            s.tube('cloth', [(*up(sgn * 15, 540, -5), 12), (*up(sgn * (wide - (17 if vest else 4)) * g, (529 if vest else 525) - slump, -3),
+            s.tube('cloth', [(*up(sgn * 15, 540, -5), 12), (*up(sgn * (wide - (17 if vest else 4)) * g, (527 if vest else 519) - slump, -3),
                                                             (13 if vest else 17) * g)], 12)
             self.chest = up(0, 480, 0)
             wrist = self.chest + spine @ np.array(target, float)
@@ -243,7 +249,8 @@ class Person:
         hd, (yaw, nod, tilt) = self.head, self.look
         neck = up(0, 548, -4)
         turn = spine @ turn_y(yaw) @ turn_x(nod) @ turn_z(tilt)
-        c = up(0, 548, -4) + spine @ np.array([0, 61, 8.0])
+        c = up(0, 548, -4) + spine @ np.array([0, 57, 8.0])
+        began = len(s.parts)
         self.skull, self.face = c, turn
         at = lambda x, y, z: c + turn @ np.array([x, y, z], float)
         w, j, ch, n = hd['width'], hd['jaw'], hd['chin'], hd['nose']
@@ -260,21 +267,24 @@ class Person:
         # 眉骨
         s.tube('skin', [(*at(-17 * w, 10, 27), 5.5), (*at(0, 9, 31.5), 5.5), (*at(17 * w, 10, 27), 5.5)], 9 * hd['brow'], True)
         # 鼻梁到鼻尖
-        s.tube('skin', [(*at(0, 7, 33), 3.6), (*at(0, -4, 37 + 2.4 * n), 3.9), (*at(0, -12, 40.5 + 3.6 * n), 4.6)], 6)
+        s.tube('skin', [(*at(0, 7, 33), 3.6), (*at(0, -4, 36 + 2.0 * n), 3.9), (*at(0, -11.5, 38.2 + 3.0 * n), 4.6)], 6)
         for sgn in (-1, 1):
             # 鼻翼
-            s.ball('skin', at(sgn * 4.9, -13.6, 36 + 1.6 * n), (3.8, 3.3, 4.6), 5, turn)
+            s.ball('skin', at(sgn * 4.9, -13.2, 35 + 1.4 * n), (3.8, 3.3, 4.6), 5, turn)
         # 上唇
         s.tube('skin', [(*at(-8, -26, 30), 2.6), (*at(0, -25.4, 33.2), 3.0), (*at(8, -26, 30), 2.6)], 6, True)
         # 下唇
         s.tube('skin', [(*at(-6.5, -30.6, 30), 2.6), (*at(0, -31, 32.4), 3.4), (*at(6.5, -30.6, 30), 2.6)], 6, True)
         for sgn in (-1, 1):
             # 耳朵
-            s.ball('skin', at(sgn * 33.5 * w, -4, -7), (3.8, 10.5, 6.6), 4, turn @ turn_y(sgn * 26))
-        thick = 17.0 if o['outfit'] == 'dress' else 20.0
-        s.tube('skin', [(*neck, thick), (*(neck + spine @ np.array([0, 22, 0])), thick), (*at(0, -14, -11), thick + 2.5)], 12)
+            s.ball('skin', at(sgn * 32.4 * w, -3, -8), (3.6, 9.2, 5.8), 4, turn @ turn_y(sgn * 20))
         self._hair(s, at, turn, w)
         self._hat(s, at, turn, w)
+        for i in range(began, len(s.parts)):                                     # 整个头往里缩一圈，下巴还在原来的地方
+            group, q, *more = s.parts[i]
+            s.parts[i] = (group, np.hstack([c + (q[:, :3] - c) * HEAD, q[:, 3:] * HEAD]), more[0] * HEAD, *more[1:])
+        thick = 17.0 if o['outfit'] == 'dress' else 20.5
+        s.tube('skin', [(*neck, thick), (*(neck + spine @ np.array([0, 22, 0])), thick), (*(c + turn @ np.array([0, -13, -10.0])), thick + 1.5)], 12)
         self._collar(s, up, spine)
         self.solid = s
         return self
@@ -331,6 +341,18 @@ class Person:
                 s.tube('hat', [disk(43, 41.6, 4), disk(56, 40.5, 6), disk(70, 32, 9), disk(74, 20, 6)], 3, True, turn)
             else:
                 s.tube('hat', [disk(43, 41, 4), disk(70, 39.5, 4), disk(104, 41.5, 4)], 3, True, turn)
+        # 宽檐帽：十七世纪的商人、牛仔、草帽，换个颜色就是
+        if hat == 'wide':
+            s.tube('hat', [disk(31, 74, 2.2), disk(34, 75, 2.2)], 0, False, turn)
+            s.tube('band', [disk(35, 42.6, 3.4), disk(45, 42, 3.4)], 0, False, turn)
+            s.tube('hat', [disk(44, 41.6, 4), disk(66, 37, 6), disk(84, 32, 6)], 3, True, turn)
+        if hat == 'cone':
+            s.tube('hat', [disk(20, 92, 2.0), disk(24, 88, 3), disk(44, 50, 5), disk(62, 14, 5), disk(67, 4, 3)], 2, False, turn)
+        # 软呢帽：上世纪上半叶的城里人
+        if hat == 'fedora':
+            s.tube('hat', [disk(32, 58, 2.2), disk(35, 59, 2.2)], 0, False, turn)
+            s.tube('band', [disk(35, 42.2, 3.6), disk(46, 41.2, 3.6)], 0, False, turn)
+            s.tube('hat', [disk(45, 41, 4), disk(60, 37, 6), disk(70, 27, 6, 3, 1.35)], 3, True, turn)
         # 列车员、水手那种硬顶帽
         if hat == 'cap':
             s.tube('band', [disk(28, 41.5, 4), disk(43, 42.5, 4)], 0, False, turn)
@@ -343,6 +365,8 @@ class Person:
 
     def _collar(self, s, up, spine):
         o = self.o['outfit']
+        if self.o['ruff']:                                   # 翻在外头的大白领子，搭到肩上
+            s.tube('ruff', [(*up(0, 556, -4), 20, 4, 18), (*up(0, 546, -3), 30, 4, 26), (*up(0, 532, 0), 52, 4, 36), (*up(0, 516, 1), 66, 4, 43), (*up(0, 500, 2), 69, 3, 45)], 4, True, spine)
         if o == 'dress':                                    # 贴着脖子的矮立领，上沿露一线白边
             s.tube('collar', [(*up(0, 545, -3), 21.5, 4, 19), (*up(0, 556, -4), 19.4, 3.4, 17.6)], 0, False, spine)
             s.tube('shirt', [(*up(0, 560, -4), 19.6, 1.8, 17.8), (*up(0, 561.5, -4), 19.6, 1.6, 17.8)], 0, False, spine)
@@ -444,8 +468,8 @@ class Person:
         """五官：先是眼窝的影子，再是眼睛、眉毛、嘴。离远了只剩眉眼那一道暗，就是“不画五官”的路人。"""
         if r.facing(self.face @ np.array([0, 0, 1.0])) < -.05:
             return
-        k, hd, w = r.scale, self.head, self.head['width']
-        at = lambda x, y, z: r.xy(self.skull + self.face @ np.array([x, y, z], float))
+        k, hd, w = r.scale * HEAD, self.head, self.head['width']
+        at = lambda x, y, z: r.xy(self.skull + self.face @ np.array([x, y, z], float) * HEAD)
         see = lambda x, z: r.facing(self.face @ np.array([x, 0, z], float))
         skin, hair = self.skin, self.o['hair']
         deep = mix(dim(skin, .42), '#3a1c12', .35)
@@ -456,14 +480,16 @@ class Person:
                     continue
                 b = hd['brow']
                 f = lambda x, y, z: at(s_ * (15.4 * w + x), y, z - abs(x) * .22 - (x > 0) * x * .3)
-                e = lambda x, y: f(x * hd['eyes'], y * hd['eyes'], 28.5)
+                e = lambda x, y: f(x * hd['eyes'] * 1.1, y * hd['eyes'] * 1.14, 28.5)
                 # 眼窝
                 pen.brush([e(-9, 4.5), e(0, 6.5), e(9.5, 3)], deep, 9 * k, .34, (.3, .3), blur=2.6 * k)
                 pen.fill(blob([e(-6.6, -.8), e(-1, 2.5), e(4, 2.0), e(7.4, -.4), e(2, -2.9), e(-3, -2.8)]), mix('#d9cdbd', skin, .25),
                          .95)
                 g = hd.get('gaze', 0) * s_
-                pen.fill(oval(*e(g * 2.2, -.1), 2.75 * k * hd['eyes']), '#2c1c14')
-                pen.fill(oval(*e(g * 2.2 + .9 * s_, 1.0), .75 * k), '#ffffff', .85)
+                pen.fill(oval(*e(g * 2.2, -.1), 3.2 * k * hd['eyes']), '#33211a')
+                pen.fill(oval(*e(g * 2.2, -1.5), 1.9 * k * hd['eyes'], 1.0 * k * hd['eyes']), '#8a5c3c', .75, blur=.4 * k)     # 眼珠下半边透一点亮，才有神
+                pen.fill(oval(*e(g * 2.2, 0), 1.5 * k * hd['eyes']), '#140c09')
+                pen.fill(oval(*e(g * 2.2 + .9 * s_, 1.1), .85 * k), '#ffffff', .9)
                 # 上眼皮
                 pen.brush([e(-7.4, -.6), e(-1, 3.1), e(4, 2.7), e(8.6, -.2)], '#24150f', 2.1 * k, .95, (.4, .3))
                 pen.brush([e(-4.6, -3.0), e(2, -3.4), e(6.6, -1.4)], deep, 1.1 * k, .45, (.2, .2))
@@ -483,7 +509,7 @@ class Person:
             pen.brush([at(-6.2, -16.8, 37), at(-1, -17.6, 40), at(5.4, -16.8, 37)], deep, 2.4 * k, .50, (.2, .2), blur=.8 * k)
             for s_ in (-1, 1):
                 # 法令纹
-                pen.brush([at(s_ * 8, -15, 35), at(s_ * 13, -22, 31), at(s_ * 14, -29, 27)], deep, 1.7 * k, .08 if hd['lips'] else .26,
+                pen.brush([at(s_ * 8, -15, 35), at(s_ * 13, -22, 31), at(s_ * 14, -29, 27)], deep, 1.7 * k, .06 if hd['lips'] else .15,
                           (.1, .1), blur=.7 * k)
 
         r.decal(draw, 'skin')
@@ -510,7 +536,8 @@ class Person:
         r.decal(draw, 'skin')
 
     def draw(self, pen, x, y, height=520.0, lamp=Lamp(), ss=2, holding=None, face=True):
-        """(x, y) 是两脚中间踩着的地方。holding={'right': 画东西的函数}：手的后半、东西、压在前面的手指，自己按次序来。"""
+        """(x, y) 是两脚中间踩着的地方。holding={'right': 画东西的函数}：手的后半、东西、压在前面的手指，自己按次序来。
+        画东西的函数收一支笔，(0, 0) 就是手心里握着的那一点，照着它画，不用自己算手在哪。"""
         img = self.image(height, lamp, ss, face)
         self.paste(pen, img, x, y, holding)
         return img
@@ -525,7 +552,7 @@ class Person:
         hat = o['hat_color']
         legs = o['shoes'] if o['outfit'] == 'dress' else o['pants']
         r.color(dict(skin=self.skin, hair=o['hair'], pants=legs, shoes=o['shoes'], cloth=o['cloth'], shirt=o['shirt'],
-                     collar=mix(o['cloth'], '#ffffff', .05), hat=hat, band=dim(hat, .55), brim=dim(hat, .7)))
+                     collar=mix(o['cloth'], '#ffffff', .05), ruff=o['ruff'] or '#e9e2d4', hat=hat, band=dim(hat, .55), brim=dim(hat, .7)))
         self._dress(r)
         for h in self.hands.values():
             if h['info']:

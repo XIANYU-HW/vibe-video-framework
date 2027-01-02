@@ -2,13 +2,13 @@
 
 [English](README.md) · 中文
 
-一个 Agent Skill：让 AI 用代码从头画出一部讲故事的短片。不用视频生成模型，也不用任何素材：画面、人、手、字幕、配乐、音效，全是 Python 一格一格算出来的。
+一个 Agent Skill：让 AI 用代码从头画出一部讲故事的短片。**说一句“做个讲某某的视频”就行**，它自己查资料、写词、画画面、编曲、挑毛病，一口气做到成片。不用视频生成模型，也不用任何素材：画面、人、手、字幕、配乐、音效，全是 Python 一格一格算出来的。
 
 Claude Code、Codex、Gemini CLI、OpenCode、Cursor、Trae、CodeBuddy、通义灵码、Qwen Code、Kimi Code 都能装，[一条命令](#安装)。样片是用 **Claude Opus 5.6** 做的，换别的模型之前先看[用哪个模型](#用哪个模型)。
 
 ![样片预览](docs/preview.gif)
 
-上面是自带的样片《有两个中午的一天》，48 秒，讲 1883 年美国铁路统一对表，纽约那天中午响了两次。[看整片（720p，有声音）](docs/two_noons.mp4)，源码全在 [`examples/two_noons/`](skills/vibe-video-framework/examples/two_noons/)。
+上面是自带的样片《没人选过的键盘》，56 秒，讲键盘上的字母为什么是这么排的。[看整片（720p，有声音）](docs/keyboard.mp4)，源码全在 [`examples/keyboard/`](skills/vibe-video-framework/examples/keyboard/)：十七镜，一镜二三十行。
 
 ![每一句的画面和封面](docs/shots.jpg)
 
@@ -16,11 +16,21 @@ Claude Code、Codex、Gemini CLI、OpenCode、Cursor、Trae、CodeBuddy、通义
 
 | | |
 |---|---|
-| [`SKILL.md`](skills/vibe-video-framework/SKILL.md) | 从定题到交片一共九步，每一步用哪条命令、读哪一页；还有 AI 做片子容易犯的十个毛病，是在 Claude 上一条条攒下来的 |
-| [`references/`](skills/vibe-video-framework/references/) | 七页做法：[讲法](skills/vibe-video-framework/references/story.md)、[时间](skills/vibe-video-framework/references/timing.md)、[画面](skills/vibe-video-framework/references/picture.md)、[人和手](skills/vibe-video-framework/references/people-and-hands.md)、[换成你的画风](skills/vibe-video-framework/references/style.md)、[声音](skills/vibe-video-framework/references/sound.md)、[查片和封面](skills/vibe-video-framework/references/finish.md)。做到哪步读哪页 |
-| `kit/` | 工具箱，四千多行：画布和光、分层的镜头、逐格的后期、立体的人和手、字幕、小节表、配乐和音效、渲染、交片前自查 |
-| `examples/` | `two_noons/` 是一部做完的片子，每一镜示范一样东西；[`night_dock.py`](skills/vibe-video-framework/examples/night_dock.py) 是一个复杂的场面；[`one_scene.py`](skills/vibe-video-framework/examples/one_scene.py) 是同一个场面的五种画风 |
+| [`SKILL.md`](skills/vibe-video-framework/SKILL.md) | 从一句话到交片一步一步怎么走，每一步用哪条命令、读哪一页；直出的片子为什么难看，是哪四样没做到 |
+| [`references/`](skills/vibe-video-framework/references/) | 八页做法：[讲法](skills/vibe-video-framework/references/story.md)、[想画面](skills/vibe-video-framework/references/ideas.md)、[时间](skills/vibe-video-framework/references/timing.md)、[画面](skills/vibe-video-framework/references/picture.md)、[人和手](skills/vibe-video-framework/references/people-and-hands.md)、[换成你的画风](skills/vibe-video-framework/references/style.md)、[声音](skills/vibe-video-framework/references/sound.md)、[查片和封面](skills/vibe-video-framework/references/finish.md)。做到哪步读哪页 |
+| `kit/` | 工具箱，五千多行：搭大场面的景件（街、城、人群、台下、满天飞的纸）、画布和光、逐格的后期、立体的人和手、字幕、小节表、自动编曲和音效、渲染；拼出总览会点名最弱的几镜，交片前再查一遍穿帮 |
+| `examples/` | `keyboard/` 是上面那部片子，教怎么拿景件搭大场面；`two_noons/` 是另一部，48 秒，讲美国铁路统一对表，教细的：手、钟表、报纸；[`night_dock.py`](skills/vibe-video-framework/examples/night_dock.py) 是一个复杂的场面；[`one_scene.py`](skills/vibe-video-framework/examples/one_scene.py) 是同一个场面的五种画风 |
 | `template/`、`scripts/` | 空片子的样子；查环境、建新片子的两个小脚本 |
+
+## 一句话能做到什么样
+
+我们找了一个没见过这套东西的 AI，只给它一句“做一个讲郁金香泡沫的视频”，中间什么都不管。0.4.1 的时候，它交出来的片子画面平，几乎不动，一样东西摆在黑底上。原因在说明里：例子简单，它就照着简单的做；也没有东西告诉它哪一镜不够好。0.5.0 改的就是这个：
+
+- **先想再画。** 每一句先写清楚画什么、凭什么只有这个故事有、什么在动。[想画面](skills/vibe-video-framework/references/ideas.md)那一页列了二十种变法。
+- **不从白纸画起。** 有纵深的屋子和街、一座城、一群人、排到天边的一大片，都有现成的景件，几行搭出来，它只画这个故事才有的那一样。
+- **做完自己挑。** `make.py sheet` 一镜一镜量动了多少、空不空，点名最弱的几镜，没过关就先重画。
+
+同一句话再跑一次，一镜里在动的画面从 2.5% 涨到 8.7%，镜头从 15 个变成 20 个。
 
 ## 换成你自己的画风
 
@@ -28,7 +38,7 @@ Claude Code、Codex、Gemini CLI、OpenCode、Cursor、Trae、CodeBuddy、通义
 
 ![同一个场面的五种画风](skills/vibe-video-framework/examples/one_scene.jpg)
 
-对它说“我想要剪纸那种的”“照我这张图的画风来”就行。它会先问你三句，填一张画风卡，画一张样张给你看，你点头了再往下画。字幕的颜色、一秒换几张画，都跟着变。做法在[换成你的画风](skills/vibe-video-framework/references/style.md)那一页。
+对它说“我想要剪纸那种的”“照我这张图的画风来”就行。它会填一张画风卡，先画一张样张，再照着往下画；想先看样张再点头，跟它说一声。字幕的颜色、一秒换几张画，都跟着变。做法在[换成你的画风](skills/vibe-video-framework/references/style.md)那一页。
 
 ## 人和手是怎么画对的
 
@@ -107,7 +117,7 @@ Windows、Mac、Linux 都能跑，不需要显卡。要有 Python 3.10 以上，
 
 它没想到用这个技能的时候，就点名：Claude Code 里打 `/vibe-video-framework`，Codex 里打 `$vibe-video-framework`，别的说“用 vibe-video-framework 这个技能”。
 
-它会先把故事讲给你听，再给你看只有字的小样和三张大图，你点头了才往下画。在这几步改，比画完了再改便宜得多。
+它会一口气做到成片再给你看。想先听它讲一遍故事、看看小样和大图再画，就说“一步一步来，先给我看”，在那几步改，比画完了再改便宜得多。
 
 片子文件夹自己带着说明和样片。隔了几天，或者中途想换一个 AI，让它打开那个文件夹接着做就行：`make.py next` 看得出做到哪了，你定过的事记在里面的 `AGENTS.md`。
 
@@ -119,7 +129,7 @@ cd 试试
 python3 make.py all
 ```
 
-4 个核、没有显卡，48 秒的正式画质大约渲 5 分钟。
+4 个核、没有显卡，56 秒的正式画质大约渲 7 分钟。
 
 ## 作为插件安装
 
@@ -138,7 +148,7 @@ python3 make.py all
 - 一句字幕停多久，按中文的阅读速度算，快慢可以选；英文按两个字母算一个字，别的语言自己填一秒读几个字。
 - 自己合成的配乐是钢琴、弦乐和钟表声，垫得住，比不上一首好曲子。用现成的曲子，请先确认你有权用。
 - AI 多半听不到声音，也看不到连续的运动。工具能量的都量了，最后还是要你自己从头看一遍。
-- 样片只有一部，别的题材出来什么样，还要靠你试。
+- 同一句话，不同的模型、不同的运气，出来的会有好有坏。哪一镜不满意，直接说，它只重画那一镜。
 
 ## 观感
 

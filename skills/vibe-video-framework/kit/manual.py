@@ -11,15 +11,15 @@ import importlib
 import inspect
 import re
 
-GROUPS = {'film': '小节表', 'stage': '布景、镜头怎么走', 'draw': '画笔、形状、颜色、快慢', 'light': '光', 'post': '影调', 'skin': '全片的样子：字什么颜色、过不过后期、一张画停几格', 'hand': '手', 'figure': '人',
-          'text': '字', 'solid': '自己捏立体的东西', 'sound': '配乐和音效，score.py 里用'}
+GROUPS = {'film': '小节表', 'scene': '搭景件：屋子和街、城、人群、满天飞的、屏幕、招牌，先用它们搭场面', 'stage': '布景、镜头怎么走', 'draw': '画笔、形状、颜色、快慢', 'light': '光', 'post': '影调', 'skin': '全片的样子：字什么颜色、过不过后期、一张画停几格', 'hand': '手', 'figure': '人',
+          'text': '字', 'solid': '自己捏立体的东西', 'tune': '自己会编的曲子，score.py 里用', 'sound': '音效，自己写配乐，score.py 里用'}
 MORE = {                                                      # 代码里没写说明的几样
     'Row': '一句一行：从第几小节到第几小节、哪个镜头、哪句字幕、哪几个字变色、右上角的小牌、画面里有什么',
     'Film': '整部片子：片名、一分钟几拍、上面那些行、快慢',
     'Stage': '一个镜头。先画的在后面。cam 是镜头怎么走，用 push、pull、move；look 是影调',
     'Pen': '画笔。镜头里 lambda pen: … 拿到的就是它。mode 写 Screen 是加光，Multiply 是压暗',
     'Pen.fill': '填一个形状。color 可以是颜色，也可以是 lin(…)、rad(…)', 'Pen.line': '描一条线',
-    'Pen.brush': '有笔锋的一笔，两头细。points 是经过的点', 'Pen.text': '写字', 'Pen.clip': '只在这个形状里面画：with pen.clip(形状): …',
+    'Pen.brush': '有笔锋的一笔。points 是经过的点；ends 是两头各剩几成粗：(0, 0) 两头都尖，(1, 1) 一样粗，(1, 0) 收成一个尖', 'Pen.text': '写字', 'Pen.clip': '只在这个形状里面画：with pen.clip(形状): …',
     'Look.but': '照着它小改几样：LAMP.but(bloom=.24)', 'pull': '和 push 反过来，往后退', 'mix': '两个颜色之间', 'dim': '一个颜色压暗到几成',
     'curve': '过每个点的弯线，不闭合', 'poly': '直边的形状', 'oval': '椭圆', 'box': '方的，r 是圆角', 'text_width': '一行字多宽',
     'Stage.frame': '画好了，变成一张图。渲染的时候自己会叫', 'Person.build': '摆好姿势以后算成立体的。draw、image 自己会叫',
@@ -102,6 +102,8 @@ def show(words=()):
                   + ('要不一样的，用 pose(…) 自己写，或者 grip(…) 照东西算' if ready == 'hand' else f'要改一点：{w.upper()}.but(bloom=.24)'))
         if hit or ready:
             continue
+        if w.lower() in ('scene', 'tune'):
+            print(inspect.getdoc(importlib.import_module(f'{__package__}.{w.lower()}')) + '\n')
         found = [(n, o) for g, n, o in every if g == w.lower() or w.lower() in n.lower() or w in _says(o, n)]
         for n, o in found:
             print(f'{call(o, n)}\n    {_says(o, n).splitlines()[0] if _says(o, n) else ""}'.rstrip())

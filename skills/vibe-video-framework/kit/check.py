@@ -31,7 +31,8 @@ def about(path):
 def run(film, shots, out):
     bad = []
     say = lambda ok, s: (print(('  好  ' if ok else '  改  ') + s), None if ok else bad.append(s))
-    path = out / 'film.mp4'
+    path = max((out / 'film.mp4', out / 'film_half.mp4'), key=lambda p: p.stat().st_mtime if p.exists() else 0)      # 哪份新查哪份
+    half = path.name == 'film_half.mp4'
     print('一、小节表')
     wrong, late = film.table()
     say(not wrong, '每一句都放得下' if not wrong else '放不下：' + '、'.join(wrong))
@@ -39,16 +40,16 @@ def run(film, shots, out):
     render.crowded(film)
     facts(film)
     if not path.exists():
-        print('还没有 out/film.mp4，先跑 make.py all')
+        print('还没有片子，先跑 make.py all --half')
         return 1
-    print('二、片子')
+    print(f'二、片子（{path.name}{"，半尺寸的，先看动作和穿帮，正式尺寸出来再查一遍" if half else ""}）')
     v = about(path)
     a = v['sound']
     middle = {(a + b) // 2: name for name, a, b, _ in film.shots}
     n, odd, small, log = through(path, v, {s[1] for s in film.shots}, middle)
     sec = n / v['fps']
     say(abs(sec - film.seconds) < .05, f'画面 {sec:.2f} 秒，小节表 {film.seconds:.2f} 秒' + ('' if abs(sec - film.seconds) < .05 else '。小节表改过，重跑 make.py all'))
-    say((v['w'], v['h'], v['pix']) == (render.W, render.H, 'yuv420p'), f'{v["w"]}x{v["h"]} {v["pix"]}，一秒 {v["fps"]:g} 格')
+    say((v['w'], v['h'], v['pix']) == (render.W // (1 + half), render.H // (1 + half), 'yuv420p'), f'{v["w"]}x{v["h"]} {v["pix"]}，一秒 {v["fps"]:g} 格')
     black = re.findall(r'black_start:([\d.]+) black_end:([\d.]+)', log)
     say(not black, '没有黑场' if not black else '黑场：' + '、'.join(f'{s}–{e} 秒' for s, e in black))
     ice = re.findall(r'freeze_start: ([\d.]+)', log)
@@ -73,11 +74,11 @@ def run(film, shots, out):
         print('  好  没有一闪而过的坏格')
     hands = [n for n in dict.fromkeys(s[0] for s in film.shots) if re.search(r'\b(Hand|Person)\(', render.code_of(shots, n))]
     if hands:
-        crops(film, path, hands, out / 'check')
+        crops(film, path, hands, out / 'check', (v['w'], v['h']))
         print(f'  看  有手、有人的镜头：{"、".join(hands)}')
         print(f'      {out / "check"} 里每一镜三张大图，一张张看：手是谁的；胳膊从肩膀来吗；手心手背对不对；')
         print('      指头是握着还是摊在东西上；和东西之间有没有缝；三张之间有没有突然多了少了什么')
-    print('四、自己看一遍 out/film.mp4，再缩到手机那么大看一遍。', '没有别的要改。' if not bad else f'上面有 {len(bad)} 处要改。')
+    print(f'四、自己看一遍 out/{path.name}，再缩到手机那么大看一遍。', '没有别的要改。' if not bad else f'上面有 {len(bad)} 处要改。')
     (out / 'checked.txt').write_text('\n'.join([f'有 {len(bad)} 处要改', *bad]) + '\n', encoding='utf-8')
     return 1 if bad else 0
 
@@ -153,20 +154,20 @@ def through(path, v, cuts, keep):
     return n, found, small, log
 
 
-def grab(path, frames, fps):
+def grab(path, frames, fps, size):
     """从片子里取出这几格，RGB。用 ffmpeg 取：文件名带中文，Windows 上也不会出错。"""
     def one(f):
         got = subprocess.run([ffmpeg(), '-v', 'error', '-ss', f'{max(0, f - .5) / fps:.5f}', '-i', str(path), '-frames:v', '1', '-f', 'rawvideo',
                               '-pix_fmt', 'rgb24', '-'], capture_output=True).stdout
-        return np.frombuffer(got, np.uint8).reshape(render.H, render.W, 3) if len(got) == render.H * render.W * 3 else None
+        return np.frombuffer(got, np.uint8).reshape(size[1], size[0], 3) if len(got) == size[0] * size[1] * 3 else None
 
     with ThreadPoolExecutor(4) as pool:
         return list(pool.map(one, frames))
 
 
-def crops(film, path, names, folder):
+def crops(film, path, names, folder, size):
     want = [(name, i, a + int((b - a) * u)) for name, a, b, _ in film.shots if name in names for i, u in enumerate((.1, .5, .92))]
-    for (name, i, _), f in zip(want, grab(path, [w[2] for w in want], film.fps)):
+    for (name, i, _), f in zip(want, grab(path, [w[2] for w in want], film.fps, size)):
         if f is not None:
             render.write(folder / f'{name}_{i + 1}.jpg', f, 90)
 

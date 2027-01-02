@@ -19,6 +19,7 @@ import numpy as np
 from .draw import H, W, dim, mix, rgb, to_image
 from .light import Lamp
 from .solid import Solid, turn_x, turn_y, turn_z, unit
+from .stage import notice
 
 # ---------- 骨头：右手，腕在原点，指尖朝上，手背朝我们，拇指在左。从腕到中指尖 190 ----------
 FINGERS = ('index', 'middle', 'ring', 'little')
@@ -267,7 +268,11 @@ def paint_nails(relief, info, skin, strength=1.0):
 
 
 class Hand:
-    """一只连着胳膊的手。shoulder 是从 at 量到肩膀的 (右几, 下几, 朝我们几)，必填：没有肩膀的手就是凭空伸出来的。"""
+    """一只连着胳膊的手。shoulder 是从 at 量到肩膀的 (右几, 下几, 朝我们几)，必填：没有肩膀的手就是凭空伸出来的。
+
+    at 写它真在画面上的位置：画面外的那一截不算，先写 (0, 0) 再用 draw(pen, dx, dy) 大段挪过去，胳膊会缺一块。
+    draw、back、front 的 dx、dy 只用来小小地动：敲一下、抖一下。
+    """
 
     def __init__(self, pose_, look, at, shoulder, size=190.0, side='right', anchor=None, elbow=(0, 1, 0),
                  skin='warm', sleeve='#2b3a57', cuff='#e9e2d4', trim='', lamp=Lamp(), thick=1.0):
@@ -290,7 +295,7 @@ class Hand:
         if bend > 62 or far > 640:
             easy = view @ (np.array([0, -540, 60.0]) + wrist - anchor) * k                # 胳膊顺着手伸直的时候，肩膀在哪
             why = f'手腕折了 {bend:.0f} 度，人做不到' if bend > 62 else f'肩膀太远，胳膊要伸长到 {far / 573:.1f} 倍'
-            print(f'  {why}。shoulder 改到 ({easy[0]:.0f}, {-easy[1]:.0f}, {easy[2]:.0f}) 附近就顺了，或者改 look 的第三个数。')
+            notice(f'{why}。shoulder 改到 ({easy[0]:.0f}, {-easy[1]:.0f}, {easy[2]:.0f}) 附近就顺了，或者改 look 的第三个数。')
         g = lambda v, r: (*v, r * thick)
         s.tube('skin', [g(wrist + arm * 2, 17), g(wrist + arm * 46, 19)], 10)
         s.tube('cuff', [g(wrist + arm * 24, 24.5), g(wrist + arm * 60, 26)])

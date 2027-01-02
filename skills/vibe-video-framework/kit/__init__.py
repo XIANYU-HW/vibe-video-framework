@@ -13,6 +13,7 @@ from .solid import *
 from .hand import *
 from .figure import *
 from .text import *
+from .scene import *
 
 for _out in (_sys.stdout, _sys.stderr):                      # 不是中文的 Windows，命令行一印中文就停；不经过 make.py、直接跑一个脚本时也一样
     if hasattr(_out, 'reconfigure'):

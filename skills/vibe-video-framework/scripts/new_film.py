@@ -2,7 +2,7 @@
 
     python3 new_film.py 我的片子               横屏 1920×1080
     python3 new_film.py 我的片子 --portrait    竖屏 1080×1920
-    python3 new_film.py 样片 --example         把样片整个拷出来，改着玩
+    python3 new_film.py 样片 --example         把样片《没人选过的键盘》整个拷出来，改着玩。--example two_noons 是另一部
 """
 import argparse
 import os
@@ -21,7 +21,7 @@ def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument('folder', help='片子放在哪个文件夹')
     a.add_argument('--portrait', action='store_true', help='竖屏 1080×1920')
-    a.add_argument('--example', action='store_true', help='从样片开始')
+    a.add_argument('--example', nargs='?', const='keyboard', choices=('keyboard', 'two_noons'), help='从样片开始')
     a = a.parse_args()
     to = pathlib.Path(a.folder).expanduser().resolve()
     if to.exists() and any(to.iterdir()):
@@ -29,7 +29,7 @@ def main():
     if a.example and a.portrait:
         raise SystemExit('样片是照横屏摆的。竖屏从空模板开始：去掉 --example。')
     skip = shutil.ignore_patterns('__pycache__', 'out', '*.pyc')
-    shutil.copytree(HERE / ('examples/two_noons' if a.example else 'template'), to, dirs_exist_ok=True, ignore=skip)
+    shutil.copytree(HERE / (f'examples/{a.example}' if a.example else 'template'), to, dirs_exist_ok=True, ignore=skip)
     shutil.copytree(HERE / 'kit', to / 'kit', ignore=skip)
     for note in ('AGENTS.md', 'GEMINI.md', 'style.md'):                          # Gemini CLI 只认中间那个，里头就一行，指到前一个
         shutil.copy(HERE / 'template' / note, to)

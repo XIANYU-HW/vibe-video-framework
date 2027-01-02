@@ -2,13 +2,13 @@
 
 English · [中文说明](README.zh-CN.md)
 
-An Agent Skill that lets an AI coding agent make a story short entirely from code. No video model and no stock footage: the pictures, people, hands, subtitles, music and sound effects are all computed in Python, frame by frame.
+An Agent Skill that lets an AI coding agent make a story short entirely from code. **One sentence is enough:** say "make a video about …" and it researches, writes, draws, scores and checks the film on its own until it is done. No video model and no stock footage: the pictures, people, hands, subtitles, music and sound effects are all computed in Python, frame by frame.
 
 It installs into Claude Code, Codex, Gemini CLI, OpenCode, Cursor, Trae, CodeBuddy, Lingma, Qwen Code and Kimi Code with [one command](#install). The sample film was made with **Claude Opus 5.6**, so read [which model to use](#which-model-to-use) before you switch. The skill's own files are written in Chinese. Agents read them either way, so you can ask in English.
 
 ![Preview of the sample film](docs/preview.gif)
 
-This is the bundled sample, *The Day with Two Noons*: 48 seconds on 18 November 1883, when the American railroads reset their clocks together and New York heard noon struck twice. [Watch it with sound (720p)](docs/two_noons.mp4). All of its source is in [`examples/two_noons/`](skills/vibe-video-framework/examples/two_noons/).
+This is the bundled sample, *The Keyboard Nobody Chose*: 56 seconds on why the letters sit where they do. [Watch it with sound (720p)](docs/keyboard.mp4). All of its source is in [`examples/keyboard/`](skills/vibe-video-framework/examples/keyboard/): seventeen shots, twenty to thirty lines each.
 
 ![One frame for every line, and the cover](docs/shots.jpg)
 
@@ -16,11 +16,21 @@ This is the bundled sample, *The Day with Two Noons*: 48 seconds on 18 November 
 
 | | |
 |---|---|
-| [`SKILL.md`](skills/vibe-video-framework/SKILL.md) | Nine steps from topic to delivery, with the command to run and the page to read at each one, plus ten mistakes an AI tends to make on this kind of film, collected while working with Claude |
-| [`references/`](skills/vibe-video-framework/references/) | Seven pages, read only when a step needs them: [story](skills/vibe-video-framework/references/story.md), [timing](skills/vibe-video-framework/references/timing.md), [picture](skills/vibe-video-framework/references/picture.md), [people and hands](skills/vibe-video-framework/references/people-and-hands.md), [your own style](skills/vibe-video-framework/references/style.md), [sound](skills/vibe-video-framework/references/sound.md), [checking and cover](skills/vibe-video-framework/references/finish.md) |
-| `kit/` | The toolbox, about 4,500 lines: canvas and light, layered shots, per-frame grading, solid people and hands, subtitles, the bar sheet, music and effects, rendering, and a check before delivery |
-| `examples/` | `two_noons/` is a finished film where each shot demonstrates one thing. [`night_dock.py`](skills/vibe-video-framework/examples/night_dock.py) is one complex scene. [`one_scene.py`](skills/vibe-video-framework/examples/one_scene.py) draws the same scene in five styles |
+| [`SKILL.md`](skills/vibe-video-framework/SKILL.md) | The steps from one sentence to a finished film, with the command to run and the page to read at each one, and the four things that are missing when a first try looks flat |
+| [`references/`](skills/vibe-video-framework/references/) | Eight pages, read only when a step needs them: [story](skills/vibe-video-framework/references/story.md), [finding the picture](skills/vibe-video-framework/references/ideas.md), [timing](skills/vibe-video-framework/references/timing.md), [picture](skills/vibe-video-framework/references/picture.md), [people and hands](skills/vibe-video-framework/references/people-and-hands.md), [your own style](skills/vibe-video-framework/references/style.md), [sound](skills/vibe-video-framework/references/sound.md), [checking and cover](skills/vibe-video-framework/references/finish.md) |
+| `kit/` | The toolbox, over 5,000 lines: set pieces for big scenes (streets, cities, crowds, audiences, paper flying everywhere), canvas and light, per-frame grading, solid people and hands, subtitles, the bar sheet, a composer and sound effects, and rendering. The overview names the weakest shots, and a final check looks for mistakes |
+| `examples/` | `keyboard/` is the film above and shows how to build big scenes from set pieces. `two_noons/` is a second film, 48 seconds on the day the American railroads reset their clocks, and covers the fine work: hands, clocks, newsprint. [`night_dock.py`](skills/vibe-video-framework/examples/night_dock.py) is one complex scene. [`one_scene.py`](skills/vibe-video-framework/examples/one_scene.py) draws the same scene in five styles |
 | `template/`, `scripts/` | An empty film to start from, and two small scripts: one checks your machine, one creates a new film |
+
+## What one sentence gets you
+
+We gave an agent that had never seen this project one sentence, "make a video about tulip mania", and did not help it. With 0.4.1 the result was flat: one object on a dark background, hardly moving. The cause was in the instructions. The examples were simple, so it copied simple pictures, and nothing told it which shots were not good enough. Version 0.5.0 changes that:
+
+- **Think before drawing.** For every line it first writes down what to draw, why only this story could have that picture, and what moves. The [finding the picture](skills/vibe-video-framework/references/ideas.md) page lists twenty ways to turn a line into a picture.
+- **Never start from a blank page.** Rooms and streets with depth, a city, a crowd, a field that reaches the horizon are ready-made set pieces. A few lines build the scene, and the agent draws only the thing this story is about.
+- **Judge its own work.** `make.py sheet` measures how much each shot moves and how empty it is, names the weakest ones, and sends them back to be redrawn.
+
+With the same sentence, the share of the picture in motion went from 2.5% to 8.7%, and the film from 15 shots to 20.
 
 ## Bring your own art style
 
@@ -28,7 +38,7 @@ You do not have to use our look. How a line is told, which picture goes with it,
 
 ![The same scene in five styles](skills/vibe-video-framework/examples/one_scene.jpg)
 
-Say "I want it to look like cut paper" or "match the style of this picture". The agent asks three questions, fills in a style card and draws one sample for you to approve before it goes on. Subtitle colours and the number of drawings per second follow the style. The steps are on the [your own style](skills/vibe-video-framework/references/style.md) page.
+Say "I want it to look like cut paper" or "match the style of this picture". The agent fills in a style card and draws one sample first, then keeps to it. If you want to approve the sample, say so. Subtitle colours and the number of drawings per second follow the style. The steps are on the [your own style](skills/vibe-video-framework/references/style.md) page.
 
 ## How the people and hands hold up
 
@@ -107,7 +117,7 @@ Once installed, just ask:
 
 If your agent does not think of the skill, name it: `/vibe-video-framework` in Claude Code, `$vibe-video-framework` in Codex, and "use the vibe-video-framework skill" anywhere else.
 
-The agent tells you the story first, then shows a text-only draft and three full stills, and draws the rest after you approve. Changes at those points cost far less than changes to a finished film.
+The agent works straight through to a finished film. If you would rather hear the story and see a draft and a few stills first, say "step by step, show me first". Changes at those points cost far less than changes to a finished film.
 
 Each film folder carries its own instructions and the sample. To continue days later, or to switch to another agent halfway, open that folder and ask it to carry on: `make.py next` works out how far the film has come, and the decisions you made are kept in its `AGENTS.md`.
 
@@ -119,7 +129,7 @@ cd trial
 python3 make.py all
 ```
 
-On 4 cores with no GPU, the 48 seconds take about 5 minutes at full quality.
+On 4 cores with no GPU, the 56 seconds take about 7 minutes at full quality.
 
 ## Install as a plugin
 
@@ -138,7 +148,7 @@ In Claude Code this repository is also a plugin marketplace, so updating takes o
 - Subtitle timing is based on Chinese reading speed, and you choose how fast. Two English letters count as one character. For other languages, give your own characters per second.
 - The built-in music is piano, strings and clock sounds. It carries a film but does not replace a good track. Before you use an existing track, make sure you have the rights.
 - Most models cannot hear sound or see continuous motion. The tools measure what can be measured, and the final viewing is yours.
-- There is one sample film so far. How other subjects turn out is still to be tested.
+- The same sentence gives better or worse films with different models and different luck. Name the shot you do not like and only that shot is redrawn.
 
 ## Watchability
 

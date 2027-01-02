@@ -102,8 +102,13 @@ def _hex(c):
 
 
 def rgb(c):
-    """'#rrggbb' 或 0–1 的三个数，变成三个数。"""
+    """'#rrggbb' 或 0–1 的三个数，变成三个数。'#rrggbbaa' 后两位是透明度，画笔和渐变都认。"""
     return _hex(c) if isinstance(c, str) else tuple(float(v) for v in c[:3])
+
+
+def _clear(c):
+    """颜色里自带的透明度：'#rrggbbaa' 的后两位；别的都是 1。"""
+    return int(c.lstrip('#')[6:8], 16) / 255 if isinstance(c, str) and len(c.lstrip('#')) == 8 else 1.0
 
 
 def mix(a, b, t):
@@ -118,14 +123,14 @@ def dim(c, k):
 
 def lin(p0, p1, stops):
     """直的渐变。stops=[(0–1 的位置, 颜色[, 不透明度]), …]"""
-    cols = [skia.Color4f(*rgb(s[1]), s[2] if len(s) > 2 else 1.0) for s in stops]
+    cols = [skia.Color4f(*rgb(s[1]), (s[2] if len(s) > 2 else 1.0) * _clear(s[1])) for s in stops]
     return skia.GradientShader.MakeLinear(
         [skia.Point(*p0), skia.Point(*p1)], [c.toColor() for c in cols], [float(s[0]) for s in stops])
 
 
 def rad(c, r, stops, squash=1.0):
     """圆的渐变。squash 小于 1 就是压扁的椭圆。"""
-    cols = [skia.Color4f(*rgb(s[1]), s[2] if len(s) > 2 else 1.0) for s in stops]
+    cols = [skia.Color4f(*rgb(s[1]), (s[2] if len(s) > 2 else 1.0) * _clear(s[1])) for s in stops]
     m = skia.Matrix()
     m.setScale(1, squash, c[0], c[1])
     return skia.GradientShader.MakeRadial(
@@ -308,7 +313,7 @@ def _paint(color, a, width=0.0, blur=0.0, mode=None, cap='round'):
         p.setShader(color)
         p.setAlphaf(clamp(a))
     else:
-        p.setColor4f(skia.Color4f(*rgb(color), clamp(a)), None)
+        p.setColor4f(skia.Color4f(*rgb(color), clamp(a) * _clear(color)), None)
     if width:
         p.setStyle(skia.Paint.kStroke_Style)
         p.setStrokeWidth(width)
@@ -339,6 +344,7 @@ class Pen:
         return self
 
     def brush(self, points, color, width, a=1.0, ends=(0.0, 0.0), blur=0.0, mode=None):
+        """有笔锋的一笔，沿着 points 走。ends 是两头各剩几成粗：(0, 0) 两头都尖，(1, 1) 一样粗，(1, 0) 收成一个尖。"""
         self.c.drawPath(taper(points, width, ends), _paint(color, a, 0, blur, mode))
         return self
 

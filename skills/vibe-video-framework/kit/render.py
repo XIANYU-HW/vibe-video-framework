@@ -7,7 +7,7 @@
     python3 make.py board                故事小样：还没画，先看话和节奏
     python3 make.py still watch 1.2      watch 这一镜第 1.2 秒的一张大图。加 --clean 不带字幕
     python3 make.py look watch 1.2       打不开图的，用字和数看这一格：哪里亮，每样东西在哪，手和人在哪。不写镜头名就每镜说一两行
-    python3 make.py sheet [镜头 …]        每个镜头前、中、后三格，拼成一张
+    python3 make.py sheet [镜头 …]        每个镜头前、中、后三格，拼成一张；顺手一镜一镜量够不够看，说出最弱的几镜（也可以写 level）
     python3 make.py clip watch           单独渲一个镜头，看样子用的：半尺寸、两格画一格。加 --full 是正式的
     python3 make.py song 曲子.mp3          量一首现成的曲子：多快、第一拍在哪、哪里响哪里静
     python3 make.py sound                合成配乐和音效，定响度
@@ -22,6 +22,7 @@ import ast
 import functools
 import hashlib
 import importlib
+import json
 import multiprocessing
 import os
 import pathlib
@@ -198,7 +199,7 @@ def frame(film, shots, f, words=True):
 
 # ---------- 只重画改过的 ----------
 
-DRAWS = ('draw', 'blit', 'light', 'post', 'stage', 'solid', 'hand', 'figure', 'text', 'skin')     # 工具箱里管画面的几份。改了它们，全片重画
+DRAWS = ('draw', 'blit', 'light', 'post', 'stage', 'solid', 'hand', 'figure', 'text', 'skin', 'scene')     # 工具箱里管画面的几份。改了它们，全片重画
 
 
 @functools.lru_cache(None)
@@ -454,13 +455,16 @@ def cover():
 
 def _three(job):
     """一镜的前、中、后三格，横着拼成一条存好。"""
-    path, frames = job
+    from . import level
+    path, frames, last = job
     cv2.setNumThreads(1)
     sys.path[:0] = [str(HERE)]
     film, shots = load()
-    small = [cv2.resize(frame(film, shots, f), (W // 3, H // 3), interpolation=cv2.INTER_AREA) for f in frames]
+    full = [frame(film, shots, f) for f in frames]
+    soon = [frame(film, shots, min(f + film.fps // 6, last)) for f in frames]               # 过六分之一秒再看一眼，量它动了多少
+    path.with_suffix('.json').write_text(json.dumps(level.measure(full, soon)), encoding='utf-8')
     tmp = path.with_name('半_' + path.name)
-    write(tmp, np.hstack(small))
+    write(tmp, np.hstack([cv2.resize(x, (W // 3, H // 3), interpolation=cv2.INTER_AREA) for x in full]))
     tmp.replace(path)
 
 
@@ -469,26 +473,29 @@ def contact(only=()):
     film, shots = load()
     if missing(film, shots, only):
         sys.exit('先把上面这几镜补上，再看。')
-    store, jobs = OUT / 'thumbs', {}
+    store, jobs, names = OUT / 'thumbs', {}, {}
     store.mkdir(parents=True, exist_ok=True)
     for name, a, b, rows in film.shots:                                   # 淡进来、淡出去的那一截不取，不然是一格黑
         if not only or name in only:
             u, v = round(rows[0].fade[0] * film.fps), round(rows[-1].fade[1] * film.fps)
             path = store / f'{name}_{fingerprint(film, shots, (name, a, b, rows))}.png'
-            jobs[path] = [a + u + int((b - a - u - v) * k) for k in (.12, .5, .94)]
+            jobs[path] = [a + u + int((b - a - u - v) * k) for k in (.12, .5, .90)], b - v - 1
+            names[path] = name
     if not jobs:
         sys.exit(f'小节表里没有 {"、".join(only)}。有的是：{_names(film)}')
     with Crew(workers(6)) as pool:
-        for _ in pool.imap_unordered(_three, [(p, fs) for p, fs in jobs.items() if not p.exists()]):
+        for _ in pool.imap_unordered(_three, [(p, *fs) for p, fs in jobs.items() if not (p.exists() and p.with_suffix('.json').exists())]):
             pass
     if not only:
-        for old in store.glob('*.png'):
-            if old not in jobs:
+        for old in store.glob('*.*'):
+            if old.with_suffix('.png') not in jobs:
                 old.unlink()
     ims = [im for p in jobs for im in np.hsplit(cv2.cvtColor(cv2.imdecode(np.fromfile(p, np.uint8), 1), cv2.COLOR_BGR2RGB), 3)]
     cols = 3 if len(ims) <= 12 else 6
     ims += [np.zeros_like(ims[0])] * (-len(ims) % cols)
     save(OUT / 'sheet.jpg', np.vstack([np.hstack(ims[i:i + cols]) for i in range(0, len(ims), cols)]), 88)
+    from . import level
+    level.tell(film, {names[p]: json.loads(p.with_suffix('.json').read_text(encoding='utf-8')) for p in jobs}, OUT, keep=not only)
 
 
 def board():
@@ -609,7 +616,7 @@ def _main():
             look.every(film, given)
     elif what == 'cover':
         cover()
-    elif what == 'sheet':
+    elif what in ('sheet', 'level'):
         contact(given)
         crowded(importlib.import_module('film').FILM)
     elif what == 'clip':
@@ -632,6 +639,6 @@ def _main():
         check.strip(OUT, float(given[0]))
     else:
         print(__doc__.replace('python3', PY))
-    if done and what in ('time', 'board', 'sheet', 'sound', 'all', 'check', 'cover'):
+    if done and what in ('time', 'board', 'sheet', 'level', 'sound', 'all', 'check', 'cover'):
         steps.hint()
     sys.exit(0 if done or what == 'all' else 1)

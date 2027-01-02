@@ -9,8 +9,8 @@ import sys
 for out in (sys.stdout, sys.stderr):                                         # Windows 的窗口默认不是 UTF-8，中文会打不出来
     if hasattr(out, 'reconfigure'):
         out.reconfigure(encoding='utf-8', errors='replace')
-ROOT = pathlib.Path(__file__).resolve().parents[1] / 'skills' / 'vibe-video-framework'
-sys.path[:0] = [str(ROOT)]
+HOME = pathlib.Path(__file__).resolve().parents[1] / 'skills' / 'vibe-video-framework'
+sys.path[:0] = [str(HOME)]
 
 import cv2
 
@@ -171,7 +171,7 @@ def people(path):
 
 
 if __name__ == '__main__':
-    out = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'references' / 'images'
+    out = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HOME / 'references' / 'images'
     out.mkdir(parents=True, exist_ok=True)
     said = ['两张对照图，用字写一遍，给打不开图的用。挑一个最像的抄下来，再改。\n手还要写上 at（落在画面哪里）、shoulder（肩膀在哪）、size（多大）。'
             '\n\n一、手（hands.jpg）\n', *hands(out / 'hands.jpg'),
